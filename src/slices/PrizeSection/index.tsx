@@ -1,4 +1,5 @@
 import { PrismicRichText } from "@prismicio/react";
+import Link from "next/link";
 import type { PrizeSectionSliceData, SliceComponentProps } from "@/types";
 import FadeIn from "@/components/FadeIn";
 
@@ -115,6 +116,16 @@ export default function PrizeSection({ slice }: SliceComponentProps<PrizeSection
           </div>
         </FadeIn>
       )}
+
+      {/* Mobile CTA — desktop users reach Enter via nav / later page CTAs */}
+      <div className="lg:hidden pt-2">
+        <Link
+          href="/enter"
+          className="font-sans inline-flex items-center justify-center px-6 py-3 rounded-lg font-bold text-base border-2 border-[#23100A] bg-[#FFE169] text-[#23100A] hover:bg-[#23100A] hover:text-[#FFE169] transition-all duration-300"
+        >
+          Enter Your Book
+        </Link>
+      </div>
     </div>
   );
 }
