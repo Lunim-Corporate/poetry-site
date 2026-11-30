@@ -172,9 +172,6 @@ export default function Sidebar({
         aria-label="Contact email address"
       >
         <h3 className="text-xl font-bold text-slate-900 mb-4">Our Email Address</h3>
-        <p className="text-base text-[#333333] mb-5">
-          Click/tap on the address to open your email client.
-        </p>
         <a
           href="mailto:hello@poetrybookawards.co.uk"
           className="text-base font-bold text-[#7a3520] hover:text-accent transition-colors"
