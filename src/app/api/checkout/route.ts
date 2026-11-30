@@ -46,27 +46,14 @@ function calculateTotal(
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const {
-      name,
-      email,
-      phone,
-      token,
-      rulesConfirmed,
-      bookCount,
-      bookTitles,
-      newsletter,
-    } = body as {
-      name: string;
-      email: string;
-      phone?: string;
-      token?: string;
-      rulesConfirmed?: boolean;
-      bookCount: number;
-      bookTitles?: string[];
-      newsletter?: boolean;
-    };
-    const wantsNewsletter = Boolean(newsletter);
+    // 1. Validate incoming entry details
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = checkoutSchema.safeParse(body);
+    const wantsNewsletter = Boolean(
+      body &&
+        typeof body === "object" &&
+        (body as { newsletter?: unknown }).newsletter
+    );
 
     if (!parsed.success) {
       return NextResponse.json(
