@@ -18,6 +18,7 @@ import {
 } from "@/utils/pastWinnersYearStatus";
 import "./globals.css";
 import BackToTopButton from "@/components/BackToTopButton";
+import { shouldShowAccountNav } from "@/lib/competition";
 
 const sourceSerifPro = localFont({
   src: [
@@ -103,8 +104,7 @@ export default async function RootLayout({
     (s) => s.slice_type === "footer"
   ) as FooterSliceData | undefined;
 
-  const showAccount =
-    process.env.SHOW_ACCOUNT?.trim().toLowerCase() === "true";
+  const showAccount = await shouldShowAccountNav();
 
   const yearDocs = await client.getAllByType("past_winners_year").catch(() => []);
   const pastWinnersNavYears = yearDocs

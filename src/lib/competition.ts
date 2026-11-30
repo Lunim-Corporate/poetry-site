@@ -7,6 +7,26 @@ function utcToday(): Date {
   );
 }
 
+function ignoreCompetitionClose(): boolean {
+  return process.env.IGNORE_COMPETITION_CLOSE?.trim().toLowerCase() === "true";
+}
+
+/** Header "My Account" CTA: competition has started, or close-bypass is on. */
+export async function shouldShowAccountNav(): Promise<boolean> {
+  if (ignoreCompetitionClose()) {
+    return true;
+  }
+
+  const started = await prisma.competition.findFirst({
+    where: {
+      startDate: { lte: utcToday() },
+    },
+    select: { id: true },
+  });
+
+  return started !== null;
+}
+
 /**
  * Prefer a competition whose entry window includes today (UTC calendar date).
  * If none are open, return the soonest competition that opens after today.
