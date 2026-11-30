@@ -2,7 +2,11 @@
 
 import { useState, FormEvent } from "react";
 
-export default function Sidebar() {
+export default function Sidebar({
+  competitionClosed,
+}: {
+  competitionClosed: boolean;
+}) {
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterSuccess, setNewsletterSuccess] = useState(false);
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
@@ -100,7 +104,9 @@ export default function Sidebar() {
       >
         <h3 className="text-xl font-bold text-slate-900 mb-4">Newsletter</h3>
         <p className="text-base text-[#333333] mb-5">
-          Want to be kept informed? No spam - just relevant updates.
+          {competitionClosed
+            ? "Enter your email address and we'll remind you when the competition opens."
+            : "Want to be kept informed? No spam - just relevant updates."}
         </p>
         {newsletterSuccess ? (
           <p className="text-base text-[#333333]">

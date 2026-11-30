@@ -13,7 +13,6 @@ import {
   ENTER_MAIN_NAV_STORAGE_KEY,
   ENTER_MAIN_NAV_RULES_EVENT,
   ENTER_MAIN_NAV_RULES_STORAGE_KEY,
-  getCompetitionClosedMessage,
 } from "./constants";
 
 const PaymentForm = dynamic(() => import("./PaymentForm"), { ssr: false });
@@ -126,6 +125,7 @@ type AuthenticatedEntrant = {
 
 export default function EnterPageClient({
   competitionClosed,
+  competitionClosedMessage,
   settings,
   rulesItems,
   rulesCopy,
@@ -133,6 +133,7 @@ export default function EnterPageClient({
   authenticatedUser,
 }: {
   competitionClosed: boolean;
+  competitionClosedMessage: string;
   settings: EnterPageSettings;
   rulesItems?: ListingSliceData["primary"]["items"];
   rulesCopy?: ListingSliceData["primary"]["copy"];
@@ -292,7 +293,7 @@ export default function EnterPageClient({
   const action = isMobile ? "tap" : "click";
 
   const showCompetitionClosedModal = () => {
-    setModalMessage(getCompetitionClosedMessage());
+    setModalMessage(competitionClosedMessage);
   };
 
   const bookOptions = Array.from({ length: 6 }, (_, i) => {
