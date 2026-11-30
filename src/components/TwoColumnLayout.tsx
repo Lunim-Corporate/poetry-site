@@ -1,5 +1,5 @@
 import { isCompetitionClosed } from "@/app/enter/constants";
-import { getPoeticPoemsCompetition } from "@/lib/competition";
+import { getCurrentCompetition } from "@/lib/competition";
 import Sidebar from "./Sidebar";
 
 interface TwoColumnLayoutProps {
@@ -17,7 +17,7 @@ export default async function TwoColumnLayout({
   let competitionClosed = competitionClosedProp;
 
   if (competitionClosed === undefined) {
-    const competition = await getPoeticPoemsCompetition();
+    const competition = await getCurrentCompetition();
     competitionClosed = competition
       ? isCompetitionClosed(competition.startDate, competition.endDate)
       : true;

@@ -17,7 +17,7 @@ import {
   getCompetitionClosedMessage,
   isCompetitionClosed,
 } from "./constants";
-import { getPoeticPoemsCompetition } from "@/lib/competition";
+import { getCurrentCompetition } from "@/lib/competition";
 
 export const revalidate = 60;
 
@@ -28,7 +28,7 @@ export default async function EnterPage() {
   const client = createClient();
   const [doc, competition] = await Promise.all([
     client.getSingle("enter_page").catch(() => null),
-    getPoeticPoemsCompetition(),
+    getCurrentCompetition(),
   ]);
 
   const data = (doc?.data ?? {}) as Record<string, unknown>;
