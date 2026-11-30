@@ -148,6 +148,7 @@ export default function EnterPageClient({
     phoneNumber: "",
     bookCount: 0,
     bookTitles: [] as string[],
+    newsletter: false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -188,7 +189,7 @@ export default function EnterPageClient({
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (!stepperRef.current) return;
-        const navHeight = window.innerWidth < 900 ? 64 : 72;
+        const navHeight = window.innerWidth < 1060 ? 64 : 72;
         const top =
           stepperRef.current.getBoundingClientRect().top + window.scrollY - navHeight - 16;
         try {
@@ -241,8 +242,8 @@ export default function EnterPageClient({
 
     const scrollToStepperTop = () => {
       if (!stepperRef.current) return;
-      // nav is fixed: 72px desktop, 64px mobile (breakpoint 900px) — add 16px breathing room
-      const navHeight = window.innerWidth < 900 ? 64 : 72;
+      // nav is fixed: 72px desktop, 64px mobile (breakpoint 1060px) — add 16px breathing room
+      const navHeight = window.innerWidth < 1060 ? 64 : 72;
       const top = stepperRef.current.getBoundingClientRect().top + window.scrollY - navHeight - 16;
       try {
         window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "auto" });
@@ -370,6 +371,7 @@ export default function EnterPageClient({
           bookTitles: Array.from({ length: formData.bookCount }, (_, i) =>
             String(formData.bookTitles[i] ?? "").trim()
           ),
+          newsletter: formData.newsletter,
         }),
       });
 
@@ -734,6 +736,28 @@ export default function EnterPageClient({
                     )}
                   </div>
                 )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    id="entry-newsletter"
+                    type="checkbox"
+                    name="newsletter"
+                    checked={formData.newsletter}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        newsletter: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-primary rounded"
+                  />
+                  <label
+                    htmlFor="entry-newsletter"
+                    className="text-base font-bold text-[#333333]"
+                  >
+                    Sign me up to your newsletter
+                  </label>
+                </div>
 
                 {checkoutError && (
                   <p className="text-base text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3" role="alert">

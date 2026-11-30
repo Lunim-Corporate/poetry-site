@@ -12,6 +12,7 @@ import {
   DEFAULT_PRICE_MULTIPLE,
 } from "@/app/enter/constants";
 import { upsertIncompleteEntry } from "@/lib/googleSheets";
+import { parseFullName, upsertSubscriber } from "@/lib/sequenzy";
 
 export const runtime = "nodejs";
 
@@ -54,6 +55,11 @@ export async function POST(request: NextRequest) {
     // 1. Validate incoming entry details
     const body: unknown = await request.json().catch(() => null);
     const parsed = checkoutSchema.safeParse(body);
+    const wantsNewsletter = Boolean(
+      body &&
+        typeof body === "object" &&
+        (body as { newsletter?: unknown }).newsletter
+    );
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -343,6 +349,14 @@ export async function POST(request: NextRequest) {
           "Google Sheets upsert failed:",
           sheetErr
         );
+      }
+
+      if (wantsNewsletter) {
+        const { firstName, lastName } = parseFullName(name.trim());
+        const result = await upsertSubscriber(email.trim(), { firstName, lastName });
+        if (!result.ok) {
+          console.error("Enter wizard: Sequenzy signup failed after payment intent created:", result.error);
+        }
       }
     });
 
