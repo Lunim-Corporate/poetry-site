@@ -6,9 +6,11 @@ import Image from "next/image";
 import { createClient } from "@/prismicio";
 import { components } from "@/slices";
 import TwoColumnLayout from "@/components/TwoColumnLayout";
+import Sidebar from "@/components/Sidebar";
 import HomeHashScroll from "@/components/HomeHashScroll";
 import { partitionSlices } from "@/utils/slices";
 import { generateMetaDataInfo } from "@/utils/generateMetaDataInfo";
+import { isCompetitionClosed } from "@/app/enter/constants";
 import type { PrismicMetaFields, PrismicSlice } from "@/types";
 
 export const revalidate = 60;
@@ -22,11 +24,18 @@ export default async function HomePage() {
   const slices: PrismicSlice[] = (doc.data as Record<string, unknown>).slices as PrismicSlice[] ?? [];
   const { hero, content, extra: faq } = partitionSlices(slices, ["faq"]);
 
+  const competitionClosed = competition
+    ? isCompetitionClosed(competition.startDate, competition.endDate)
+    : true;
+
   return (
     <>
       <HomeHashScroll />
       <SliceZone slices={hero} components={components} />
-      <TwoColumnLayout>
+      <TwoColumnLayout
+        stackSidebarOnMobile={false}
+        competitionClosed={competitionClosed}
+      >
         {content.map((slice, index) => {
           const Component = components[slice.slice_type as keyof typeof components] as React.ComponentType<{ slice: PrismicSlice; index: number; slices: PrismicSlice[]; context: Record<string, unknown> }> | undefined;
           return (
@@ -38,6 +47,11 @@ export default async function HomePage() {
               )}
               {Component && (
                 <Component slice={slice} index={index} slices={content} context={{}} />
+              )}
+              {slice.slice_type === "prize_section" && (
+                <div className="lg:hidden">
+                  <Sidebar competitionClosed={competitionClosed} />
+                </div>
               )}
             </Fragment>
           );
