@@ -38,16 +38,16 @@ async function main() {
     update: {
       name: "Poetic Poems",
       description: "Local development seed for the Maya Poetry Book Awards.",
-      startDate: new Date("2025-01-01"),
-      endDate: new Date("2030-12-31"),
+      startDate: new Date("2027-01-01"),
+      endDate: new Date("2027-06-27"),
       entryFee: 40,
     },
     create: {
       id: "00000000-0000-4000-8000-000000000001",
       name: "Poetic Poems",
       description: "Local development seed for the Maya Poetry Book Awards.",
-      startDate: new Date("2025-01-01"),
-      endDate: new Date("2030-12-31"),
+      startDate: new Date("2027-01-01"),
+      endDate: new Date("2027-06-27"),
       entryFee: 40,
     },
   });
