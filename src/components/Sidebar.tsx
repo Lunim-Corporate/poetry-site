@@ -124,7 +124,7 @@ export default function Sidebar({
                 className="block text-md font-bold text-[#333333] mb-3"
                 htmlFor="sidebar-newsletter-email"
               >
-                Email
+                Your Email Address
               </label>
               <input
                 id="sidebar-newsletter-email"
@@ -132,7 +132,7 @@ export default function Sidebar({
                 name="email"
                 inputMode="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="me@example.com"
                 required
                 value={newsletterEmail}
                 onChange={(e) => {
@@ -165,6 +165,24 @@ export default function Sidebar({
         )}
       </aside>
 
+      {/* Email Card */}
+      <aside
+        id="email"
+        className="bg-[#F9F5EF] border border-[#B7A08F] rounded-xl p-6"
+        aria-label="Contact email address"
+      >
+        <h3 className="text-xl font-bold text-slate-900 mb-4">Our Email Address</h3>
+        <p className="text-base text-[#333333] mb-5">
+          Click/tap on the address to open your email client.
+        </p>
+        <a
+          href="mailto:hello@poetrybookawards.co.uk"
+          className="text-base font-bold text-[#7a3520] hover:text-accent transition-colors"
+        >
+          hello@poetrybookawards.co.uk
+        </a>
+      </aside>
+
       {/* Contact Card */}
       <aside
         id="contact-form"
@@ -172,7 +190,7 @@ export default function Sidebar({
         aria-label="Contact form"
       >
         <h3 className="text-xl font-bold text-slate-900 mb-4">
-          Contact Us
+          Contact Form
         </h3>
         <p className="text-base text-[#333333] mb-5">
           Send us a message and we&apos;ll get back to you.

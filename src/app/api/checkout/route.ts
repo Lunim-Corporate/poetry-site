@@ -10,6 +10,7 @@ import {
   DEFAULT_PRICE_SINGLE,
   DEFAULT_PRICE_MULTIPLE,
 } from "@/app/enter/constants";
+import { getPoeticPoemsCompetition } from "@/lib/competition";
 import { upsertIncompleteEntry } from "@/lib/googleSheets";
 
 export const runtime = "nodejs";
@@ -70,17 +71,7 @@ export async function POST(request: NextRequest) {
     const normalizedEmail = email.toLowerCase();
 
     // 2. Retrieve the competition
-    const competition = await prisma.competition.findFirst({
-      where: {
-        name: {
-          equals: "Poetic Poems",
-          mode: "insensitive",
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const competition = await getPoeticPoemsCompetition();
 
     if (!competition) {
       return NextResponse.json(

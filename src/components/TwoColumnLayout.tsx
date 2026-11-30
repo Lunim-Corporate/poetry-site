@@ -1,16 +1,28 @@
 import { isCompetitionClosed } from "@/app/enter/constants";
+import { getPoeticPoemsCompetition } from "@/lib/competition";
 import Sidebar from "./Sidebar";
 
 interface TwoColumnLayoutProps {
   children: React.ReactNode;
+  /** When false, sidebar is desktop-only (page inserts its own mobile placement). */
+  stackSidebarOnMobile?: boolean;
+  competitionClosed?: boolean;
 }
 
-export default function TwoColumnLayout({ children }: TwoColumnLayoutProps) {
+export default async function TwoColumnLayout({
   children,
   stackSidebarOnMobile = true,
   competitionClosed: competitionClosedProp,
 }: TwoColumnLayoutProps) {
+  let competitionClosed = competitionClosedProp;
+
+  if (competitionClosed === undefined) {
+    const competition = await getPoeticPoemsCompetition();
+    competitionClosed = competition
+      ? isCompetitionClosed(competition.startDate, competition.endDate)
       : true;
+  }
+
   return (
     <section className="py-16 bg-[#FFFDF5]">
       <div className="max-w-6xl mx-auto px-3 sm:px-6">

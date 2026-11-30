@@ -11,13 +11,17 @@ import HomeHashScroll from "@/components/HomeHashScroll";
 import { partitionSlices } from "@/utils/slices";
 import { generateMetaDataInfo } from "@/utils/generateMetaDataInfo";
 import { isCompetitionClosed } from "@/app/enter/constants";
+import { getPoeticPoemsCompetition } from "@/lib/competition";
 import type { PrismicMetaFields, PrismicSlice } from "@/types";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
   const client = createClient();
-  const doc = await client.getSingle("homepage").catch(() => null);
+  const [doc, competition] = await Promise.all([
+    client.getSingle("homepage").catch(() => null),
+    getPoeticPoemsCompetition(),
+  ]);
 
   if (!doc) return <></>;
 

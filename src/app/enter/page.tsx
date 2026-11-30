@@ -13,7 +13,11 @@ import type {
   ListingSliceData,
 } from "@/types";
 import EnterPageClient from "./EnterPageClient";
-import { isCompetitionClosed } from "./constants";
+import {
+  getCompetitionClosedMessage,
+  isCompetitionClosed,
+} from "./constants";
+import { getPoeticPoemsCompetition } from "@/lib/competition";
 
 export const revalidate = 60;
 
@@ -22,13 +26,21 @@ export default async function EnterPage() {
   const session = await auth();
 
   const client = createClient();
-  const doc = await client.getSingle("enter_page").catch(() => null);
+  const [doc, competition] = await Promise.all([
+    client.getSingle("enter_page").catch(() => null),
+    getPoeticPoemsCompetition(),
+  ]);
 
   const data = (doc?.data ?? {}) as Record<string, unknown>;
   const slices: PrismicSlice[] =
     (data.slices as PrismicSlice[]) ?? [];
 
-  const competitionClosed = isCompetitionClosed();
+  const competitionClosed = competition
+    ? isCompetitionClosed(competition.startDate, competition.endDate)
+    : true;
+  const competitionClosedMessage = competition
+    ? getCompetitionClosedMessage(competition.startDate, competition.endDate)
+    : "The competition is now closed.";
 
   const heroSliceType = competitionClosed
     ? "closed_hero"
@@ -66,6 +78,7 @@ export default async function EnterPage() {
 
       <EnterPageClient
         competitionClosed={competitionClosed}
+        competitionClosedMessage={competitionClosedMessage}
         settings={settings}
         rulesTitle={rulesTitle}
         rulesItems={rulesItems}
