@@ -21,7 +21,7 @@ type Step = 1 | 2 | 3;
 
 const PHONE_COUNTRY_CODES = [
   { value: "+44", label: "United Kingdom (+44)" },
-  { value: "+1", label: "United States/Canada (+1)" },
+  { value: "+1", label: "USA/Canada (+1)" },
   { value: "+353", label: "Ireland (+353)" },
   { value: "+61", label: "Australia (+61)" },
   { value: "+64", label: "New Zealand (+64)" },
@@ -35,7 +35,7 @@ const PHONE_COUNTRY_CODES = [
   { value: "+65", label: "Singapore (+65)" },
   { value: "+60", label: "Malaysia (+60)" },
   { value: "+63", label: "Philippines (+63)" },
-  { value: "+971", label: "United Arab Emirates (+971)" },
+  { value: "+971", label: "UAE (+971)" },
   { value: "+49", label: "Germany (+49)" },
   { value: "+33", label: "France (+33)" },
   { value: "+34", label: "Spain (+34)" },
@@ -53,7 +53,7 @@ const PHONE_COUNTRY_CODES = [
   { value: "+420", label: "Czech Republic (+420)" },
   { value: "+36", label: "Hungary (+36)" },
   { value: "+40", label: "Romania (+40)" },
-  { value: "+7", label: "Kazakhstan/Russia (+7)" },
+  { value: "+7", label: "Russia (+7)" },
   { value: "+55", label: "Brazil (+55)" },
   { value: "+52", label: "Mexico (+52)" },
   { value: "+54", label: "Argentina (+54)" },
@@ -639,7 +639,7 @@ export default function EnterPageClient({
                   <label className="block text-base font-medium text-slate-700 mb-1" htmlFor="entry-phone-number">
                     Phone number (optional)
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-[calc(200px+3ch)_minmax(0,1fr)] gap-3">
                     <select
                       id="entry-phone-country-code"
                       name="phoneCountryCode"
