@@ -14,7 +14,19 @@ const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 );
 
-function CheckoutForm({ totalGBP }: { totalGBP: number }) {
+export type PaymentBillingDetails = {
+  name: string;
+  email: string;
+  phone?: string;
+};
+
+function CheckoutForm({
+  totalGBP,
+  billingDetails,
+}: {
+  totalGBP: number;
+  billingDetails: PaymentBillingDetails;
+}) {
   const stripe = useStripe();
   const elements = useElements();
   const router = useRouter();
@@ -22,6 +34,12 @@ function CheckoutForm({ totalGBP }: { totalGBP: number }) {
   const [isReady, setIsReady] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const billingDetailsPayload = {
+    name: billingDetails.name || undefined,
+    email: billingDetails.email || undefined,
+    phone: billingDetails.phone || undefined,
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -47,6 +65,9 @@ function CheckoutForm({ totalGBP }: { totalGBP: number }) {
           elements,
           confirmParams: {
             return_url: `${window.location.origin}/enter/success`,
+            payment_method_data: {
+              billing_details: billingDetailsPayload,
+            },
           },
           redirect: "if_required",
         });
@@ -95,7 +116,14 @@ function CheckoutForm({ totalGBP }: { totalGBP: number }) {
       )}
 
       <div style={{ display: isReady ? "block" : "none" }}>
-        <PaymentElement onReady={() => setIsReady(true)} />
+        <PaymentElement
+          onReady={() => setIsReady(true)}
+          options={{
+            defaultValues: {
+              billingDetails: billingDetailsPayload,
+            },
+          }}
+        />
       </div>
 
       {error && (
@@ -129,11 +157,13 @@ function CheckoutForm({ totalGBP }: { totalGBP: number }) {
 type PaymentFormProps = {
   clientSecret: string;
   totalGBP: number;
+  billingDetails: PaymentBillingDetails;
 };
 
 export default function PaymentForm({
   clientSecret,
   totalGBP,
+  billingDetails,
 }: PaymentFormProps) {
   return (
     <Elements
@@ -148,7 +178,7 @@ export default function PaymentForm({
         },
       }}
     >
-      <CheckoutForm totalGBP={totalGBP} />
+      <CheckoutForm totalGBP={totalGBP} billingDetails={billingDetails} />
     </Elements>
   );
 }

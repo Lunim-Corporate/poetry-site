@@ -802,6 +802,15 @@ export default function EnterPageClient({
                 <PaymentForm
                   clientSecret={clientSecret}
                   totalGBP={bookPrices[formData.bookCount]}
+                  billingDetails={{
+                    name: formData.name.trim(),
+                    email: (authenticatedUser?.email ?? formData.email).trim(),
+                    phone:
+                      getFormattedPhoneNumber(
+                        formData.phoneCountryCode,
+                        formData.phoneNumber,
+                      ).replace(/\s+/g, "") || undefined,
+                  }}
                 />
               ) : (
                 <div className="flex items-center justify-center py-8 text-slate-400 text-base gap-2">
