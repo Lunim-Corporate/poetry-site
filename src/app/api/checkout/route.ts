@@ -9,6 +9,7 @@ import { createClient } from "@/prismicio";
 import {
   DEFAULT_PRICE_SINGLE,
   DEFAULT_PRICE_MULTIPLE,
+  isCompetitionClosed,
 } from "@/app/enter/constants";
 import { getCurrentCompetition } from "@/lib/competition";
 import { upsertIncompleteEntry } from "@/lib/googleSheets";
@@ -80,15 +81,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Dates are stored as PostgreSQL DATE values.
-    // Compare UTC calendar dates, not timestamps.
-    // Confirm the competition's intended timezone
-    // before deploying this rule to production.
-    const today = new Date().toISOString().slice(0, 10);
-    const opening = competition.startDate.toISOString().slice(0, 10);
-    const closing = competition.endDate.toISOString().slice(0, 10);
-
-    if (today < opening || today > closing) {
+    // Same open/closed rules as the enter UI (honours IGNORE_COMPETITION_CLOSE).
+    if (isCompetitionClosed(competition.startDate, competition.endDate)) {
       return NextResponse.json(
         { error: "Competition entries are currently closed." },
         { status: 403 },
