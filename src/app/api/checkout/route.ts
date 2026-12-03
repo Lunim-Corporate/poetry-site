@@ -307,24 +307,12 @@ export async function POST(request: NextRequest) {
 
       if (wantsNewsletter) {
         const { firstName, lastName } = parseFullName(name.trim());
-        const result = await upsertSubscriber(email.trim(), {
-          firstName,
-          lastName,
-        });
-        if (!result.ok) {
-          console.error(
-            "Enter wizard: Sequenzy signup failed after payment intent created:",
-            result.error,
-          );
-        }
-      }
 
-      if (wantsNewsletter) {
-        const { firstName, lastName } = parseFullName(name.trim());
         const result = await upsertSubscriber(email.trim(), {
           firstName,
           lastName,
         });
+
         if (!result.ok) {
           console.error(
             "Enter wizard: Sequenzy signup failed after payment intent created:",
