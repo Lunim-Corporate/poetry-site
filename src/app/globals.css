@@ -28,6 +28,15 @@
   }
   
   /* Animations */
+  @keyframes ellipsis-dot {
+    0%, 60%, 100% {
+      opacity: 0.15;
+    }
+    30% {
+      opacity: 1;
+    }
+  }
+
   @keyframes fade-in-up {
     from {
       opacity: 0;
@@ -41,6 +50,7 @@
   
   @theme inline {
     --animate-fade-in-up: fade-in-up 0.65s ease-out both;
+    --animate-ellipsis-dot: ellipsis-dot 1.4s ease-in-out infinite;
   }
   
   /* Base styles */

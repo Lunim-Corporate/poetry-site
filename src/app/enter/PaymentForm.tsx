@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -20,6 +20,22 @@ export type PaymentBillingDetails = {
   phone?: string;
 };
 
+function AnimatedEllipsis() {
+  return (
+    <span aria-hidden="true">
+      {[0, 1, 2].map((index) => (
+        <span
+          key={index}
+          className="animate-ellipsis-dot"
+          style={{ animationDelay: `${index * 0.2}s` }}
+        >
+          .
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function CheckoutForm({
   totalGBP,
   billingDetails,
@@ -34,6 +50,45 @@ function CheckoutForm({
   const [isReady, setIsReady] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [awaitingPaymentIntentId, setAwaitingPaymentIntentId] =
+    useState<string | null>(null);
+
+  // After payment, stay on this stage and poll until the Stripe webhook
+  // has registered the entry, then move to the final stage.
+  useEffect(() => {
+    if (!awaitingPaymentIntentId) return;
+
+    let cancelled = false;
+
+    const checkEntryStatus = async () => {
+      try {
+        const response = await fetch(
+          `/api/entry-status?payment_intent_id=${encodeURIComponent(awaitingPaymentIntentId)}`,
+          { cache: "no-store" },
+        );
+
+        if (!response.ok || cancelled) return;
+
+        const data = (await response.json()) as { ready?: boolean };
+
+        if (data.ready && !cancelled) {
+          router.push(
+            `/enter/success?payment_intent_id=${encodeURIComponent(awaitingPaymentIntentId)}`,
+          );
+        }
+      } catch {
+        // Keep polling; a transient failure is not fatal.
+      }
+    };
+
+    void checkEntryStatus();
+    const intervalId = setInterval(checkEntryStatus, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [awaitingPaymentIntentId, router]);
 
   const billingDetailsPayload = {
     name: billingDetails.name || undefined,
@@ -48,6 +103,10 @@ function CheckoutForm({
 
     setIsProcessing(true);
     setError(null);
+
+    // Once we start awaiting webhook confirmation, keep the spinner up
+    // until polling hands off to the final stage and this unmounts.
+    let isAwaitingConfirmation = false;
 
     try {
       const { error: submitError } = await elements.submit();
@@ -84,11 +143,8 @@ function CheckoutForm({
         paymentIntent?.status === "succeeded" ||
         paymentIntent?.status === "processing"
       ) {
-        router.push(
-          `/enter/success?payment_intent_id=${encodeURIComponent(
-            paymentIntent.id
-          )}`
-        );
+        isAwaitingConfirmation = true;
+        setAwaitingPaymentIntentId(paymentIntent.id);
         return;
       }
 
@@ -102,7 +158,9 @@ function CheckoutForm({
         "We couldn't confirm the payment result. Please check your payment status before trying again."
       );
     } finally {
-      setIsProcessing(false);
+      if (!isAwaitingConfirmation) {
+        setIsProcessing(false);
+      }
     }
   };
 
@@ -136,19 +194,34 @@ function CheckoutForm({
       )}
 
       {isReady && (
-        <button
-          type="submit"
-          disabled={isProcessing || !stripe || !elements}
-          className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
-        >
-          {isProcessing && (
-            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-          )}
+        <>
+          <button
+            type="submit"
+            disabled={isProcessing || !stripe || !elements}
+            className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+          >
+            {isProcessing && (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            )}
 
-          {isProcessing
-            ? "Processing payment..."
-            : `Pay £${totalGBP.toFixed(2)} securely`}
-        </button>
+            {isProcessing
+              ? "Processing payment..."
+              : `Pay £${totalGBP.toFixed(2)} securely`}
+          </button>
+
+          {awaitingPaymentIntentId && (
+            <p
+              className="text-base text-slate-600 text-center"
+              role="status"
+              aria-live="polite"
+            >
+              Your payment was successful, but we&apos;re awaiting
+              confirmation of your competition entry from the payment gateway. If this message
+              doesn&apos;t disappear within 2 minutes, please contact us
+              <AnimatedEllipsis />
+            </p>
+          )}
+        </>
       )}
     </form>
   );

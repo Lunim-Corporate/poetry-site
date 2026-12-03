@@ -1,54 +1,59 @@
-// import { NextRequest, NextResponse } from "next/server";
-// import { markEntryPaidByToken } from "@/lib/googleSheets";
+import { NextRequest, NextResponse } from "next/server";
 
-// export async function POST(request: NextRequest) {
-//   try {
-//     const body = await request.json();
-//     const { token, paymentId, bookCount, totalGBP, paidAt, bookTitles } = body as {
-//       token?: string;
-//       paymentId?: string;
-//       bookCount?: number;
-//       totalGBP?: number;
-//       paidAt?: string;
-//       bookTitles?: string[];
-//     };
+import { prisma } from "@/lib/prisma";
 
-//     if (!token || !paymentId || !bookCount || !totalGBP || !paidAt) {
-//       return NextResponse.json(
-//         { error: "Missing payment sync details." },
-//         { status: 400 }
-//       );
-//     }
+export const runtime = "nodejs";
 
-//     const sheetRowUrl = await markEntryPaidByToken({
-//       token,
-//       quantity: bookCount,
-//       priceGBP: totalGBP,
-//       paymentId,
-//       paidAt,
-//       bookTitles: bookTitles ?? [],
-//     });
+/**
+ * Poll target for the enter wizard after Stripe confirms payment.
+ * `ready` flips true only once the Stripe webhook has registered the
+ * entry: checkout marked PAID with a submission and at least one book.
+ */
+export async function GET(request: NextRequest) {
+  const paymentIntentId =
+    request.nextUrl.searchParams.get("payment_intent_id") ??
+    request.nextUrl.searchParams.get("paymentIntentId");
 
-//     return NextResponse.json({ ok: true, sheetRowUrl });
-//   } catch (err) {
-//     console.error("Failed to sync paid entry to Google Sheets:", err);
-//     return NextResponse.json(
-//       { error: "Failed to sync paid entry." },
-//       { status: 500 }
-//     );
-//   }
-// }
+  if (
+    !paymentIntentId ||
+    !paymentIntentId.startsWith("pi_") ||
+    paymentIntentId.length > 255
+  ) {
+    return NextResponse.json(
+      { ready: false, error: "Invalid payment_intent_id." },
+      { status: 400 },
+    );
+  }
 
+  const checkout = await prisma.pendingCheckout.findUnique({
+    where: { stripePaymentIntentId: paymentIntentId },
+    select: {
+      status: true,
+      submission: {
+        select: {
+          id: true,
+          books: { select: { id: true } },
+        },
+      },
+    },
+  });
 
+  const ready =
+    checkout?.status === "PAID" &&
+    Boolean(checkout.submission) &&
+    (checkout.submission?.books.length ?? 0) > 0;
 
-
-import { NextResponse } from "next/server";
+  return NextResponse.json(
+    { ready, status: checkout?.status ?? null },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
 
 export async function POST() {
   return NextResponse.json(
     {
       error: "Payment status updates are handled by Stripe webhooks.",
     },
-    { status: 410 }
+    { status: 410 },
   );
 }
