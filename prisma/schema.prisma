@@ -122,14 +122,16 @@ model PaymentFulfillment {
 // -------------------------------------
 
 model JudgeProfile {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @unique @map("user_id") @db.Uuid
-  title     String?  @db.VarChar(100)
-  address   String   @db.Text
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @unique @map("user_id") @db.Uuid
+  title           String?  @db.VarChar(100)
+  address         String   @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  assignmentOrder Int?     @unique @map("assignment_order")
 
-  user User @relation(fields: [userId], references: [id])
+  user                User         @relation(fields: [userId], references: [id])
+  assignedSubmissions Submission[]
 
   @@map("judge_profiles")
 }
@@ -167,14 +169,17 @@ model Submission {
   coverImageUrl     String?  @map("cover_image_url") @db.Text
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
+  assignedJudgeId   String?  @map("assigned_judge_id") @db.Uuid
 
   competition     Competition      @relation(fields: [competitionId], references: [id])
   entrant         User             @relation(fields: [entrantId], references: [id])
   pendingCheckout PendingCheckout? @relation(fields: [pendingCheckoutId], references: [id])
+  assignedJudge   JudgeProfile?    @relation(fields: [assignedJudgeId], references: [id], onDelete: Restrict)
   books           Book[]
 
   @@index([competitionId])
   @@index([entrantId])
+  @@index([assignedJudgeId])
   @@map("submissions")
 }
 
