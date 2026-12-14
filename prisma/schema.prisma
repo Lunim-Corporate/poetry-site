@@ -81,6 +81,10 @@ model PendingCheckout {
   expectedAmountPence   Int            @map("expected_amount_pence")
   currency              String         @default("gbp") @db.VarChar(3)
   status                CheckoutStatus @default(PENDING)
+
+  guestAccessTokenHash  String?        @map("guest_access_token_hash") @db.VarChar(64)
+  guestAccessExpiresAt  DateTime?      @map("guest_access_expires_at")
+
   createdAt             DateTime       @default(now()) @map("created_at")
   updatedAt             DateTime       @updatedAt @map("updated_at")
 
