@@ -116,19 +116,39 @@
   }
 
   @media print {
-    body * {
-      visibility: hidden;
+    body:has(#print-label) {
+      margin: 0 !important;
+      padding: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
     }
-    #print-label,
-    #print-label * {
-      visibility: visible;
+
+    body:has(#print-label)
+      *:not(#print-label):not(#print-label *):not(:has(#print-label)) {
+      display: none !important;
     }
+
+    body:has(#print-label) *:has(#print-label) {
+      display: block !important;
+      position: static !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: visible !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+    }
+
     #print-label {
-      position: fixed;
-      top: 0;
-      left: 0;
+      position: static !important;
       width: 100%;
       max-width: 522px;
+      margin: 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
   }
 }
