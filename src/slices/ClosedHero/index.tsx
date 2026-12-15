@@ -1,5 +1,6 @@
 import { PrismicRichText } from "@prismicio/react";
 import Image from "next/image";
+import HeroImageAttribution from "@/components/HeroImageAttribution";
 import type { ClosedHeroSliceData, SliceComponentProps } from "@/types";
 
 type ClosedHeroVariant = NonNullable<ClosedHeroSliceData["primary"]["variant"]>;
@@ -75,6 +76,7 @@ export default function ClosedHero({
           )}
         </div>
       </div>
+      {heroImage?.url && <HeroImageAttribution />}
     </section>
   );
 }

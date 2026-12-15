@@ -1,6 +1,7 @@
 import { PrismicRichText } from "@prismicio/react";
 import Link from "next/link";
 import Image from "next/image";
+import HeroImageAttribution from "@/components/HeroImageAttribution";
 import type { HeroSliceData, SliceComponentProps } from "@/types";
 
 type HeroVariant = NonNullable<HeroSliceData["primary"]["variant"]>;
@@ -96,6 +97,7 @@ export default function Hero({ slice }: SliceComponentProps<HeroSliceData>) {
           )}
         </div>
       </div>
+      {heroImage?.url && <HeroImageAttribution />}
     </section>
   );
 }
