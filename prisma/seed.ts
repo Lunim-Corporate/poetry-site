@@ -99,14 +99,57 @@ async function main() {
     where: { userId: judge.id },
     update: {
       title: "Head Judge",
-      address: "1 Demo Street\nLondon\nSW1A 1AA",
+      address: "1 Demo Street\nLondon\nSW1A 1AA\nUnited Kingdom",
+      assignmentOrder: null,
     },
     create: {
       userId: judge.id,
       title: "Head Judge",
-      address: "1 Demo Street\nLondon\nSW1A 1AA",
+      address: "1 Demo Street\nLondon\nSW1A 1AA\nUnited Kingdom",
+      assignmentOrder: null,
     },
   });
+
+  const filterJudges = [
+    {
+      email: "filterjudge.a@example.com",
+      name: "Demo Filter Judge A",
+      title: "Filter Judge",
+      address: "10 Demo Street\nCoventry\nCV1 1AA\nUnited Kingdom",
+      assignmentOrder: 1,
+    },
+    {
+      email: "filterjudge.b@example.com",
+      name: "Demo Filter Judge B",
+      title: "Filter Judge",
+      address: "20 Demo Street\nBirmingham\nB1 1AA\nUnited Kingdom",
+      assignmentOrder: 2,
+    },
+  ];
+
+  for (const filterJudge of filterJudges) {
+    const user = await upsertUser({
+      email: filterJudge.email,
+      name: filterJudge.name,
+      role: "SUBJUDGE",
+      passwordHash,
+    });
+
+    await prisma.judgeProfile.upsert({
+      where: { userId: user.id },
+      update: {
+        title: filterJudge.title,
+        address: filterJudge.address,
+        assignmentOrder: filterJudge.assignmentOrder,
+      },
+      create: {
+        userId: user.id,
+        title: filterJudge.title,
+        address: filterJudge.address,
+        assignmentOrder: filterJudge.assignmentOrder,
+      },
+    });
+  }
 
   const entrant = await upsertUser({
     email: "entrant@example.com",
@@ -148,6 +191,13 @@ async function main() {
   console.log("  users (password: password123):");
   console.log(`    ${admin.email} (${admin.role})`);
   console.log(`    ${judge.email} (${judge.role})`);
+
+  for (const filterJudge of filterJudges) {
+    console.log(
+      `    ${filterJudge.email} (SUBJUDGE) - Assignment order: ${filterJudge.assignmentOrder}`
+    );
+  }
+
   console.log(`    ${entrant.email} (${entrant.role})`);
 }
 

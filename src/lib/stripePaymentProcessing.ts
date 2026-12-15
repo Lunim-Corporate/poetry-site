@@ -1,6 +1,7 @@
 
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
+import { assignJudgeToSubmission } from "@/lib/judgeAllocation";
 
 export async function processSuccessfulStripePayment(
   paymentIntent: Stripe.PaymentIntent
@@ -125,9 +126,17 @@ export async function processSuccessfulStripePayment(
     };
   });
 
+  // 7. Assign the registered submission to a judge.
+  // Payment registration has already been committed.
+  const judgeAssignment = await assignJudgeToSubmission(
+    result.submissionId
+  );
+
   return {
     paymentIntentId: paymentIntent.id,
     checkoutId: checkout.id,
     ...result,
+    judgeId: judgeAssignment.judgeId,
+    alreadyAssigned: judgeAssignment.alreadyAssigned,
   };
 }

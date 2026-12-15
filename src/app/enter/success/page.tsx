@@ -379,15 +379,17 @@ import {
 import { postingBookFromShipping } from "@/lib/mockAuth";
 import { prisma } from "@/lib/prisma";
 
+import { cookies } from "next/headers";
+import { auth } from "@/auth";
+import {
+  canAccessCheckout,
+  getCheckoutAccessCookieName,
+} from "@/lib/checkoutAccess";
+import {
+  getAssignedJudgeShipping,
+  type JudgeShippingAddress,
+} from "@/lib/judgeShipping";
 
-type AssignedJudge = {
-  id: string;
-  name: string;
-  street: string;
-  town: string;
-  postcode: string;
-  country: string;
-};
 
 export const metadata: Metadata = {
   title: "Entry Confirmed - Maya Poetry Book Awards",
@@ -422,7 +424,10 @@ export default async function SuccessPage({
   const intentId =
     params.payment_intent_id ?? params.payment_intent;
 
-  if (!intentId) {
+  if (  !intentId ||
+    typeof intentId !== "string" ||
+    !intentId.startsWith("pi_") ||
+    intentId.length > 255) {
     return (
       <ErrorState
         title="No payment found"
@@ -433,7 +438,81 @@ export default async function SuccessPage({
     );
   }
 
+
+  // Retrieve the checkout before accessing Stripe
+// or displaying any sensitive entry information.
+let checkout;
+
+try {
+  checkout = await prisma.pendingCheckout.findUnique({
+    where: {
+      stripePaymentIntentId: intentId,
+    },
+    include: {
+      user: {
+        select: {
+          name: true,
+          email: true,
+          isGhost: true,
+        },
+      },
+      submission: {
+        include: {
+          books: true,
+        },
+      },
+    },
+  });
+} catch (error) {
+  console.error("Could not retrieve checkout:", error);
+
+  return (
+    <ErrorState
+      title="Unable to load your entry"
+      message="We couldn't load your entry details right now. Please check again shortly. If you have already paid, do not make another payment."
+      linkText="Check Again"
+      href={getPaymentStatusUrl(intentId)}
+    />
+  );
+}
+
+// Return the same error for missing and
+// unauthorised checkouts.
+const accessDenied = (
+  <ErrorState
+    title="Unable to access this entry"
+    message="We couldn't verify your access to this entry. Please use the browser you originally entered with, sign in to your account if you have one, or contact the organisers for assistance."
+    linkText="Back to Entry Page"
+    href="/enter"
+  />
+);
+
+if (!checkout) {
+  return accessDenied;
+}
+
+// Retrieve the authenticated session.
+const session = await auth();
+
+// Retrieve the checkout-specific guest cookie.
+const cookieStore = await cookies();
+
+const guestToken = cookieStore.get(
+  getCheckoutAccessCookieName(checkout.id)
+)?.value;
+
+// Verify authenticated ownership or guest access.
+const authorised = canAccessCheckout(
+  checkout,
+  session?.user?.id,
+  guestToken
+);
+
+if (!authorised) {
+  return accessDenied;
+}
   const stripe = getStripe();
+
 
   let intent: Stripe.PaymentIntent;
 
@@ -476,41 +555,13 @@ export default async function SuccessPage({
     );
   }
 
-  // Verify the payment has been processed by the webhook.
-  let checkout;
 
-  try {
-    checkout = await prisma.pendingCheckout.findUnique({
-      where: {
-        stripePaymentIntentId: intent.id,
-      },
-      include: {
-        user: true,
-        submission: {
-          include: {
-            books: true,
-          },
-        },
-      },
-    });
-  } catch (error) {
-    console.error("Could not retrieve checkout:", error);
-
-    return (
-      <ErrorState
-        title="Unable to load your entry"
-        message="Your payment was successful, but we couldn't load your entry details right now. Please check again shortly. Do not make another payment."
-        linkText="Check Again"
-        href={getPaymentStatusUrl(intentId)}
-      />
-    );
-  }
 
   if (
-    !checkout ||
     checkout.status !== "PAID" ||
     !checkout.submission ||
-    checkout.submission.books.length === 0
+    checkout.submission.books.length === 0 ||
+    !checkout.submission.assignedJudgeId
   ) {
     return (
       <ErrorState
@@ -545,38 +596,32 @@ export default async function SuccessPage({
   // Use the first book reference as the displayed entry reference.
   const reference = bookReferences[0];
 
-  // A shipping address must be assigned by the backend.
-  // Do not use the old hardcoded judge address in production.
-  // const assignedJudge: AssignedJudge | null = null;
-  // Placeholder judge address for local testing only
-  const isSandboxTesting =
-    intent.livemode === false &&
-    process.env.EMAIL_TRANSPORT?.trim().toLowerCase() === "mailtrap" &&
-    process.env.MAILTRAP_HOST === "sandbox.smtp.mailtrap.io" &&
-    Number(process.env.MAILTRAP_PORT) === 2525;
+  // Retrieve shipping details for the judge assigned
+  // to this submission.
+  let shipping: JudgeShippingAddress | null = null;
 
-  const assignedJudge: AssignedJudge | null = isSandboxTesting
-    ? {
-        id: "placeholder-sub-judge-1",
-        name: "Alex Morgan",
-        street: "14 Chapel Street",
-        town: "Cardiff",
-        postcode: "CF10 2AB",
-        country: "United Kingdom",
-      }
-    : null;
-  // Shipping details required by EmailEntry
- const shipping = assignedJudge
-  ? {
-      name: assignedJudge.name,
-      street: assignedJudge.street,
-      town: assignedJudge.town,
-      postcode: assignedJudge.postcode,
-      country: assignedJudge.country,
+  try {
+    const assignedJudge = await getAssignedJudgeShipping(
+      checkout.submission.id
+    );
+
+    shipping = assignedJudge?.shipping ?? null;
+
+    if (!shipping) {
+      console.warn(
+        "Shipping details unavailable for submission:",
+        checkout.submission.id
+      );
     }
-  : null;
+  } catch (error) {
+    console.error(
+      "Failed to retrieve assigned judge shipping details:",
+      error
+    );
+  }
 
-const emailEntry = shipping
+
+  const emailEntry = shipping
   ? {
       name: entrantName,
       email: entrantEmail,
@@ -792,12 +837,9 @@ const emailEntry = shipping
                 </p>
 
                 <p className="text-sm text-amber-800">
-                  Your competition entry has been registered
-                  successfully. However, the postal
-                  destination has not yet been assigned.
-                  Please do not send your books until the
-                  organisers provide a confirmed shipping
-                  address.
+                  {shipping
+                  ? "Your competition entry has been registered successfully, but your shipping label is not yet available. Please check again shortly. Do not make another payment."
+                  : "Your competition entry has been registered successfully, but the postal address is not yet available. Please do not send your books until the organisers provide confirmed shipping instructions."}
                 </p>
               </div>
             )}

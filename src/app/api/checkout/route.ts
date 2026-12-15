@@ -13,6 +13,7 @@ import {
 } from "@/app/enter/constants";
 import { getCurrentCompetition } from "@/lib/competition";
 import { upsertIncompleteEntry } from "@/lib/googleSheets";
+import { createGuestCheckoutAccess, getCheckoutAccessCookieName, getCheckoutAccessCookieOptions,} from "@/lib/checkoutAccess";
 
 export const runtime = "nodejs";
 
@@ -184,18 +185,26 @@ export async function POST(request: NextRequest) {
       throw new Error("Could not resolve entrant account.");
     }
 
-    // 5. Create the pending checkout
-    const checkout = await prisma.pendingCheckout.create({
-      data: {
-        userId: user.id,
-        competitionId: competition.id,
-        entryToken: token,
-        bookTitles,
-        expectedAmountPence: amountPence,
-        currency: "gbp",
-        status: "PENDING",
-      },
-    });
+
+  // 5. Generate guest access credentials when required
+  const guestAccess = authenticatedUserId
+  ? null
+  : createGuestCheckoutAccess();
+
+  // Create the pending checkout
+  const checkout = await prisma.pendingCheckout.create({
+    data: {
+      userId: user.id,
+      competitionId: competition.id,
+      entryToken: token,
+      bookTitles,
+      expectedAmountPence: amountPence,
+      currency: "gbp",
+      status: "PENDING",
+      guestAccessTokenHash: guestAccess?.tokenHash ?? null,
+      guestAccessExpiresAt: guestAccess?.expiresAt ?? null,
+    },
+  });
 
     // 6. Create or reuse Stripe customer
     const stripe = getStripe();
@@ -322,10 +331,21 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    // 11. Return existing frontend response format
-    return NextResponse.json({
+   // 11. Return existing frontend response format
+    const response = NextResponse.json({
       clientSecret: intent.client_secret,
     });
+
+  // Grant checkout-specific access to guest entrants
+  if (guestAccess) {
+    response.cookies.set(
+      getCheckoutAccessCookieName(checkout.id),
+      guestAccess.token,
+      getCheckoutAccessCookieOptions(guestAccess.expiresAt),
+    );
+  }
+
+  return response;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
