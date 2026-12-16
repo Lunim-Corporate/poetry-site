@@ -15,9 +15,10 @@ export async function getNextJudge(
 ) {
   const config = getJudgeAssignmentConfig();
 
-  // Retrieve filter judges.
+  // Retrieve filter judges that are in the assignment rotation.
   const filterJudges = await tx.judgeProfile.findMany({
     where: {
+      assignmentOrder: { not: null },
       user: {
         role: "SUBJUDGE",
       },
@@ -52,12 +53,6 @@ export async function getNextJudge(
   // Count the books already assigned to each filter judge.
   const allocations = await Promise.all(
     filterJudges.map(async (judge) => {
-      if (judge.assignmentOrder === null) {
-        throw new Error(
-          "Filter judge is missing an assignment order."
-        );
-      }
-
       const assignedBookCount = await tx.book.count({
         where: {
           submission: {
@@ -69,7 +64,8 @@ export async function getNextJudge(
 
       return {
         id: judge.id,
-        assignmentOrder: judge.assignmentOrder,
+        // Queried with assignmentOrder not null above.
+        assignmentOrder: judge.assignmentOrder as number,
         assignedBookCount,
       };
     })
