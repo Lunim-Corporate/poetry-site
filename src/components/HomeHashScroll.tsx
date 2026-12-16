@@ -3,12 +3,32 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
-function scrollToHashElement(): boolean {
-  const hash = window.location.hash;
+function isElementVisible(el: HTMLElement): boolean {
+  return el.getClientRects().length > 0;
+}
+
+/** Prefer a visible match — homepage mounts two sidebars with the same id. */
+export function getHashTarget(id: string): HTMLElement | null {
+  if (!id) return null;
+
+  const matches = document.querySelectorAll<HTMLElement>(
+    `[id="${CSS.escape(id)}"]`
+  );
+
+  for (const el of matches) {
+    if (isElementVisible(el)) {
+      return el;
+    }
+  }
+
+  return document.getElementById(id);
+}
+
+export function scrollToHashElement(hash = window.location.hash): boolean {
   if (!hash || hash.length < 2) return true;
   const id = decodeURIComponent(hash.slice(1));
   if (!id) return true;
-  const el = document.getElementById(id);
+  const el = getHashTarget(id);
   if (el) {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
     return true;

@@ -12,6 +12,7 @@ import {
   ENTER_MAIN_NAV_RULES_EVENT,
   ENTER_MAIN_NAV_RULES_STORAGE_KEY,
 } from "@/app/enter/constants";
+import { scrollToHashElement } from "@/components/HomeHashScroll";
 
 type PastWinnersNavYear = {
   year: number;
@@ -80,6 +81,24 @@ export default function NavigationMenu({
       );
     }
   };
+
+  /**
+   * Home hash links (`/#faq`, `/#contact-form`): when already on `/`, Next.js
+   * often skips navigation/scroll — update the hash and scroll to a visible target.
+   */
+  const handleHomeHashClick =
+    (hash: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (pathname !== "/") return;
+      e.preventDefault();
+      closeMobileNav();
+      const normalized = hash.startsWith("#") ? hash : `#${hash}`;
+      if (window.location.hash !== normalized) {
+        window.history.pushState(null, "", `/${normalized}`);
+      }
+      requestAnimationFrame(() => {
+        scrollToHashElement(normalized);
+      });
+    };
 
   /** Main nav "The Rules": always `/enter?step=1` + scroll to stepper (including when already on /enter). */
   const handleRulesNavClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -188,6 +207,7 @@ export default function NavigationMenu({
           <div className="max-[1059px]:flex hidden items-center gap-4 ml-auto">
             <Link
               href="/#contact-form"
+              onClick={handleHomeHashClick("#contact-form")}
               className="text-base font-medium text-white hover:text-white/80 transition-colors"
             >
               Contact Us
@@ -276,12 +296,14 @@ export default function NavigationMenu({
             </Link>
             <Link
               href="/#faq"
+              onClick={handleHomeHashClick("#faq")}
               className="px-4 py-2 text-base font-medium text-white hover:underline hover:underline-offset-4 hover:decoration-white transition-colors"
             >
               FAQ
             </Link>
             <Link
               href="/#contact-form"
+              onClick={handleHomeHashClick("#contact-form")}
               className="px-4 py-2 text-base font-medium text-white hover:underline hover:underline-offset-4 hover:decoration-white transition-colors"
             >
               Contact Us
@@ -404,14 +426,14 @@ export default function NavigationMenu({
                 </Link>
                 <Link
                   href="/#faq"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={handleHomeHashClick("#faq")}
                   className="px-4 py-3 font-medium text-slate-600 hover:text-primary hover:underline hover:underline-offset-4 transition-colors"
                 >
                   FAQ
                 </Link>
                 <Link
                   href="/#contact-form"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={handleHomeHashClick("#contact-form")}
                   className="px-4 py-3 font-medium text-slate-600 hover:text-primary hover:underline hover:underline-offset-4 transition-colors"
                 >
                   Contact Us
