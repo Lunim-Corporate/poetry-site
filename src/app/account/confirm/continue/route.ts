@@ -5,9 +5,7 @@ import { auth } from "@/auth";
 export const runtime = "nodejs";
 
 /**
- * After /api/auth/confirm-email sets the session, route by prior entries.
- * Implemented as a Route Handler so we don't depend on a full RSC page render
- * just to read the session and redirect.
+ * After /api/auth/confirm-email sets the session, send the user to the dashboard.
  */
 export async function GET(request: Request) {
   const session = await auth();
@@ -16,9 +14,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/account", request.url));
   }
 
-  const dest = session.user.hasSubmissions
-    ? "/dashboard?toast=account-confirmed-dashboard"
-    : "/?toast=account-confirmed";
-
-  return NextResponse.redirect(new URL(dest, request.url));
+  return NextResponse.redirect(
+    new URL("/dashboard?toast=account-confirmed-dashboard", request.url)
+  );
 }
