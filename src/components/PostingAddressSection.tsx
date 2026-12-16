@@ -21,6 +21,8 @@ export type PostingAddressSectionProps = {
   printLabelId?: string;
   /** Compact card chrome for dashboard lists. */
   variant?: "embedded" | "card";
+  /** Used to pluralise “book” in the posting instructions. Defaults to 1. */
+  bookCount?: number;
 };
 
 function StatusShell({
@@ -58,9 +60,11 @@ export default function PostingAddressSection({
   showPrintButton = true,
   printLabelId,
   variant = "embedded",
+  bookCount = 1,
 }: PostingAddressSectionProps) {
   const heading = book.bookTitle || undefined;
   const shipping = book.shipping;
+  const bookWord = bookCount === 1 ? "book" : "books";
 
   if (!shipping) {
     return (
@@ -75,7 +79,8 @@ export default function PostingAddressSection({
   return (
     <StatusShell variant={variant} title={heading}>
       <p className="text-base text-slate-500">
-        Post your book to the address below. Include your entry reference on the parcel.
+        Post your {bookWord} to the address below. Include your entry reference
+        on the parcel.
       </p>
       <ShippingAddressPanel
         shipping={shipping}
