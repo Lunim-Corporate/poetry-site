@@ -41,55 +41,86 @@ interface EmailMessage {
   replyTo?: string;
 }
 
+function hasMailtrapCredentials(): boolean {
+  const user =
+    process.env.MAILTRAP_USER?.trim() ||
+    process.env.MAILTRAP_USERNAME?.trim();
+  const pass = process.env.MAILTRAP_PASSWORD?.trim();
+  return Boolean(user && pass);
+}
+
+async function sendViaMailtrap(message: EmailMessage): Promise<void> {
+  const host =
+    process.env.MAILTRAP_HOST?.trim() || "sandbox.smtp.mailtrap.io";
+  const port = Number(process.env.MAILTRAP_PORT || "2525");
+  const user =
+    process.env.MAILTRAP_USER?.trim() ||
+    process.env.MAILTRAP_USERNAME?.trim();
+  const pass = process.env.MAILTRAP_PASSWORD?.trim();
+
+  if (
+    host !== "sandbox.smtp.mailtrap.io" ||
+    port !== 2525 ||
+    !user ||
+    !pass
+  ) {
+    throw new Error(
+      "Missing or invalid Mailtrap sandbox configuration."
+    );
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: false,
+    requireTLS: true,
+    auth: {
+      user,
+      pass,
+    },
+  });
+
+  await transporter.sendMail(message);
+  console.info("[email] Message sent to Mailtrap sandbox.");
+}
+
+async function sendViaMailhog(message: EmailMessage): Promise<void> {
+  const host = process.env.MAILHOG_HOST?.trim() || "localhost";
+  const port = Number(process.env.MAILHOG_PORT || "1025");
+
+  if (!Number.isFinite(port) || port <= 0) {
+    throw new Error("Invalid MAILHOG_PORT configuration.");
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: false,
+  });
+
+  await transporter.sendMail(message);
+  console.info(
+    "[email] Message sent to MailHog (http://localhost:8025)."
+  );
+}
+
 async function sendEmail(message: EmailMessage): Promise<void> {
   const transport = process.env.EMAIL_TRANSPORT
     ?.trim()
     .toLowerCase();
 
-  // Mailtrap sandbox for local testing.
-  if (transport === "mailtrap") {
-    const host = process.env.MAILTRAP_HOST;
-    const port = Number(process.env.MAILTRAP_PORT);
-    const user = process.env.MAILTRAP_USER;
-    const pass = process.env.MAILTRAP_PASSWORD;
-
-    if (
-      host !== "sandbox.smtp.mailtrap.io" ||
-      port !== 2525 ||
-      !user ||
-      !pass
-    ) {
-      throw new Error(
-        "Missing or invalid Mailtrap sandbox configuration."
-      );
+  // Local/dev: Mailtrap when credentials are set, otherwise MailHog.
+  if (process.env.NODE_ENV !== "production") {
+    if (hasMailtrapCredentials() || transport === "mailtrap") {
+      await sendViaMailtrap(message);
+      return;
     }
 
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: false,
-      requireTLS: true,
-      auth: {
-        user,
-        pass,
-      },
-    });
-
-    await transporter.sendMail(message);
-
-    console.info("[email] Message sent to Mailtrap sandbox.");
-
+    await sendViaMailhog(message);
     return;
   }
 
-  // Prevent accidental live email delivery during development.
-  if (process.env.NODE_ENV !== "production") {
-    throw new Error(
-      "Local email delivery requires EMAIL_TRANSPORT=mailtrap."
-    );
-  }
-
-  // Reject unsupported transport configurations.
+  // Reject unsupported transport configurations in production.
   if (transport && transport !== "resend") {
     throw new Error("Unsupported email transport.");
   }
