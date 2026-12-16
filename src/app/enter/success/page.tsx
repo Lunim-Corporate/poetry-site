@@ -283,7 +283,7 @@
 //           <h2 className="text-lg font-semibold text-slate-900 mb-1">
 //             Print label and send your {bookLabel}
 //           </h2>
-//           <p className="text-base text-slate-700 mb-4">
+//           <p className="text-base text-slate-600 mb-4">
 //             Click the &ldquo;Print label&rdquo; button to print out the details shown
 //             below, then stick this on the parcel for the {bookLabel} you&apos;re
 //             sending. Or, if you prefer, copy the details by hand &mdash; make sure to
@@ -303,17 +303,17 @@
 //             />
 //           </div>
 
-//           <p className="text-sm text-slate-700 mt-4 leading-relaxed">
+//           <p className="text-sm text-slate-600 mt-4 leading-relaxed">
 //             The reference QR code and number are for the organiser&apos;s use only. If
 //             printing the label, please keep these elements visible. If manually copying
 //             the details, just be sure to write out the reference number.
 //           </p>
-//           <p className="text-sm text-slate-700 mt-3 leading-relaxed">
+//           <p className="text-sm text-slate-600 mt-3 leading-relaxed">
 //             It is your responsibility to ensure the correct postage is applied to your
 //             parcel and to pay for it. Incorrect postage could result in your package
 //             being returned to you and possibly in you missing the deadline.
 //           </p>
-//           <p className="text-sm text-slate-700 mt-3 leading-relaxed">
+//           <p className="text-sm text-slate-600 mt-3 leading-relaxed">
 //             If posting from overseas (outside the UK), it is exclusively your
 //             responsibility to fill out any customs forms and declarations that may be
 //             needed.
@@ -716,7 +716,7 @@ if (!authorised) {
 
           {shipping ? (
             <div className="mt-2 mb-5 space-y-3">
-              <p className="text-base text-slate-700">
+              <p className="text-base text-slate-600">
                 Click the &ldquo;Print label&rdquo; button to print out the
                 details shown below, then stick this on the parcel for the{" "}
                 {bookLabel} you&apos;re sending. Or, if you prefer, copy the
@@ -748,19 +748,19 @@ if (!authorised) {
             </div>
           )}
 
-          <p className="text-sm text-slate-700 mt-4 leading-relaxed">
+          <p className="text-sm text-slate-600 mt-4 leading-relaxed">
             The reference QR code and number are for the organiser&apos;s use
             only. If printing the label, please keep these elements visible. If
             manually copying the details, just be sure to write out the
             reference number.
           </p>
-          <p className="text-sm text-slate-700 mt-3 leading-relaxed">
+          <p className="text-sm text-slate-600 mt-3 leading-relaxed">
             It is your responsibility to ensure the correct postage is applied
             to your parcel and to pay for it. Incorrect postage could result in
             your package being returned to you and possibly in you missing the
             deadline.
           </p>
-          <p className="text-sm text-slate-700 mt-3 leading-relaxed mb-6">
+          <p className="text-sm text-slate-600 mt-3 leading-relaxed mb-6">
             If posting from overseas (outside the UK), it is exclusively your
             responsibility to fill out any customs forms and declarations that
             may be needed.
@@ -780,20 +780,20 @@ if (!authorised) {
             </h3>
 
             <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
-              <span className="font-semibold text-slate-700">Name:</span>
+              <span className="font-semibold text-slate-600">Name:</span>
               <span className="text-slate-900 text-left">{entrantName}</span>
 
-              <span className="font-semibold text-slate-700">Email:</span>
+              <span className="font-semibold text-slate-600">Email:</span>
               <span className="text-slate-900 text-left">{entrantEmail}</span>
 
-              <span className="font-semibold text-slate-700">
+              <span className="font-semibold text-slate-600">
                 {bookLabel.charAt(0).toUpperCase() + bookLabel.slice(1)}:
               </span>
               <span className="text-slate-900 text-left">
                 {resolvedBookTitles.join(", ")}
               </span>
 
-              <span className="font-semibold text-slate-700">Reference:</span>
+              <span className="font-semibold text-slate-600">Reference:</span>
               <span className="text-slate-900 text-left break-all">
                 {reference}
               </span>

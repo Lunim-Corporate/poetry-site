@@ -32,11 +32,11 @@ export default function ResetDemoDataControl({
         <button
           type="button"
           onClick={() => setConfirmOpen(true)}
-          className="text-sm text-slate-700 underline decoration-slate-300 hover:text-slate-700 hover:decoration-slate-400"
+          className="text-sm text-slate-600 underline decoration-slate-300 hover:text-slate-600 hover:decoration-slate-400"
         >
           Reset demo data
         </button>
-        <span className="text-[10px] leading-tight text-slate-700/80">
+        <span className="text-[10px] leading-tight text-slate-600/80">
           Prototype only
         </span>
       </div>
@@ -50,7 +50,7 @@ export default function ResetDemoDataControl({
         >
           <div className="bg-white rounded-xl shadow-lg max-w-sm w-full p-5 md:p-6 space-y-4 border border-slate-200">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-700 mb-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-1">
                 Prototype
               </p>
               <h2
@@ -75,7 +75,7 @@ export default function ResetDemoDataControl({
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="border-2 border-slate-400 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-2 px-4 rounded-lg text-sm transition-colors"
+                className="border-2 border-slate-400 bg-white hover:bg-slate-50 text-slate-600 font-semibold py-2 px-4 rounded-lg text-sm transition-colors"
               >
                 Reset demo data
               </button>

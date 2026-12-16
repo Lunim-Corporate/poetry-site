@@ -44,7 +44,7 @@ export default async function JudgePage() {
           <div className="grid md:grid-cols-[280px_1fr] gap-8 md:gap-12">
             <div className="md:sticky md:top-24">
               <div className="aspect-square bg-slate-100 border border-slate-200 rounded-2xl flex items-center justify-center shadow-md">
-                <svg className="w-12 h-12 text-slate-700" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg className="w-12 h-12 text-slate-600" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="24" cy="16" r="10" />
                   <path d="M6 44c0-10 8-18 18-18s18 8 18 18" />
                 </svg>
@@ -53,7 +53,7 @@ export default async function JudgePage() {
 
             <div>
               <h2 className="text-2xl font-bold text-slate-900 mb-1">Dave Lewis</h2>
-              <p className="text-slate-700 mb-6">Author, Entrepreneur | Cardiff, Wales</p>
+              <p className="text-slate-600 mb-6">Author, Entrepreneur | Cardiff, Wales</p>
 
               <div className="prose prose-slate max-w-none">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 mb-8">
@@ -90,10 +90,10 @@ export default async function JudgePage() {
 
                 <div className="grid grid-cols-2 gap-4 mt-8">
                   <div className="aspect-[2/3] bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg shadow-md flex items-center justify-center">
-                    <span className="text-base text-slate-700">Book Cover</span>
+                    <span className="text-base text-slate-600">Book Cover</span>
                   </div>
                   <div className="aspect-[2/3] bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg shadow-md flex items-center justify-center">
-                    <span className="text-base text-slate-700">Book Cover</span>
+                    <span className="text-base text-slate-600">Book Cover</span>
                   </div>
                 </div>
               </div>

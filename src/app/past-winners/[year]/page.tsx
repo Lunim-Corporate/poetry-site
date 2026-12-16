@@ -110,7 +110,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
                           className={`text-base font-semibold mb-3 ${
                             level === "1st Place"
                               ? "text-accent-dark"
-                              : "text-slate-700"
+                              : "text-slate-600"
                           }`}
                         >
                           {level}
@@ -140,7 +140,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
                           </div>
                         ) : (
                           <div className="aspect-[2/3] bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg shadow-md mb-3 flex items-center justify-center">
-                            <span className="text-sm text-slate-700">TBD</span>
+                            <span className="text-sm text-slate-600">TBD</span>
                           </div>
                         )}
 
@@ -157,14 +157,14 @@ export default async function WinnersYearPage({ params }: PageProps) {
                             {winner.location && (
                               <>
                                 <br />
-                                <span className="text-slate-700">
+                                <span className="text-slate-600">
                                   {winner.location}
                                 </span>
                               </>
                             )}
                           </p>
                         ) : (
-                          <p className="text-base text-slate-700">TBD</p>
+                          <p className="text-base text-slate-600">TBD</p>
                         )}
                       </div>
                     );
@@ -204,7 +204,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
                       </span>
                       {": "}
                       <br className="md:hidden" />
-                      <span className="italic text-slate-700">
+                      <span className="italic text-slate-600">
                         {authors}
                         {firstPrize.location ? `, ${firstPrize.location}` : ""}
                       </span>
@@ -226,7 +226,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
                               </div>
                             )
                           ) : (
-                            <div className="w-[140px] md:w-[180px] aspect-[2/3] bg-slate-100 rounded-md flex items-center justify-center text-sm text-slate-700">
+                            <div className="w-[140px] md:w-[180px] aspect-[2/3] bg-slate-100 rounded-md flex items-center justify-center text-sm text-slate-600">
                               Cover coming soon
                             </div>
                           )}
@@ -326,7 +326,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
                         </span>
                         {": "}
                         <br className="md:hidden" />
-                        <span className="italic text-slate-700">
+                        <span className="italic text-slate-600">
                           {authors}
                           {prizeWinner.location ? `, ${prizeWinner.location}` : ""}
                         </span>
@@ -348,7 +348,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
                                 </div>
                               )
                             ) : (
-                              <div className="w-[140px] md:w-[180px] aspect-[2/3] bg-slate-100 rounded-md flex items-center justify-center text-sm text-slate-700">
+                              <div className="w-[140px] md:w-[180px] aspect-[2/3] bg-slate-100 rounded-md flex items-center justify-center text-sm text-slate-600">
                                 Cover coming soon
                               </div>
                             )}
@@ -505,8 +505,8 @@ export default async function WinnersYearPage({ params }: PageProps) {
                   <ul className="space-y-2">
                     {shortlist.map((entry, index) => (
                       <li key={index} className="flex items-start gap-2 text-base">
-                        <span className="mt-1 text-slate-700">•</span>
-                        <p className="text-slate-700">
+                        <span className="mt-1 text-slate-600">•</span>
+                        <p className="text-slate-600">
                           {entry.book_link ? (
                             /^https?:\/\//.test(entry.book_link) ? (
                               <a
@@ -531,9 +531,9 @@ export default async function WinnersYearPage({ params }: PageProps) {
                             </strong>
                           )}{" "}
                           —{" "}
-                          <em className="text-slate-700">{entry.author}</em>
+                          <em className="text-slate-600">{entry.author}</em>
                           {entry.location && (
-                            <span className="text-slate-700">
+                            <span className="text-slate-600">
                               , {entry.location}
                             </span>
                           )}
@@ -559,8 +559,8 @@ export default async function WinnersYearPage({ params }: PageProps) {
                   <ul className="space-y-2">
                     {longlist.map((entry, index) => (
                       <li key={index} className="flex items-start gap-2 text-base">
-                        <span className="mt-1 text-slate-700">•</span>
-                        <p className="text-slate-700">
+                        <span className="mt-1 text-slate-600">•</span>
+                        <p className="text-slate-600">
                           {entry.book_link ? (
                             /^https?:\/\//.test(entry.book_link) ? (
                               <a
@@ -585,9 +585,9 @@ export default async function WinnersYearPage({ params }: PageProps) {
                             </strong>
                           )}{" "}
                           —{" "}
-                          <em className="text-slate-700">{entry.author}</em>
+                          <em className="text-slate-600">{entry.author}</em>
                           {entry.location && (
-                            <span className="text-slate-700">
+                            <span className="text-slate-600">
                               , {entry.location}
                             </span>
                           )}
@@ -654,7 +654,7 @@ export default async function WinnersYearPage({ params }: PageProps) {
       <TwoColumnLayout>
         <div className="bg-white border border-slate-200 rounded-xl p-6 md:p-8 shadow-sm">
           <h2 className="text-xl font-semibold text-slate-900 mb-6">{year} Award Winners</h2>
-          <p className="text-slate-700">Winners data is not yet available for this year.</p>
+          <p className="text-slate-600">Winners data is not yet available for this year.</p>
 
           <div className="mt-8 pt-6 border-t border-slate-200">
             <Link

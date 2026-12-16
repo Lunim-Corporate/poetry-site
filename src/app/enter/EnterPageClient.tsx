@@ -452,7 +452,7 @@ export default function EnterPageClient({
 
               return (
                 <div key={index} className="flex flex-col items-center flex-1 relative z-10">
-                  <p className="text-base text-slate-700 font-medium mb-1.5">
+                  <p className="text-base text-slate-600 font-medium mb-1.5">
                     Step {stepNum}
                   </p>
                   <button
@@ -463,18 +463,18 @@ export default function EnterPageClient({
                         ? "bg-[#23100A] border-[#23100A] text-[#FFE169] cursor-default"
                         : isCompleted
                         ? "bg-slate-100 border-[#23100A] text-[#23100A] cursor-pointer hover:bg-slate-200"
-                        : "bg-white border-slate-500 text-slate-700 cursor-pointer hover:border-slate-300"
+                        : "bg-white border-slate-500 text-slate-600 cursor-pointer hover:border-slate-300"
                     }`}
                   >
                     {stepNum}
                   </button>
                   <p className="text-center mt-1.5 leading-tight">
-                    <span className="hidden md:block text-base text-slate-700">
+                    <span className="hidden md:block text-base text-slate-600">
                       {step.label}
                       <br />
                       {step.sublabel}
                     </span>
-                    <span className="md:hidden text-base text-slate-700">{step.mobileLabel}</span>
+                    <span className="md:hidden text-base text-slate-600">{step.mobileLabel}</span>
                   </p>
                 </div>
               );
@@ -489,7 +489,7 @@ export default function EnterPageClient({
               {rulesTitle?.length ? <PrismicText field={rulesTitle} /> : "Competition Rules"}
             </h2>
             {rulesCopy?.length ? (
-              <div className="text-base text-slate-700 mb-6">
+              <div className="text-base text-slate-600 mb-6">
                 <PrismicRichText
                   field={rulesCopy}
                   components={{
@@ -498,7 +498,7 @@ export default function EnterPageClient({
                 />
               </div>
             ) : (
-              <p className="text-base text-slate-700 mb-6">
+              <p className="text-base text-slate-600 mb-6">
                 Please review the competition rules before submitting your entry.
               </p>
             )}
@@ -523,7 +523,7 @@ export default function EnterPageClient({
                     onChange={(e) => setRulesConfirmed(e.target.checked)}
                     className="mt-0.5 w-4 h-4 accent-primary shrink-0"
                   />
-                  <span className="text-base text-slate-700">
+                  <span className="text-base text-slate-600">
                     I confirm I have read and understood the rules of the competition
                   </span>
                 </label>
@@ -543,7 +543,7 @@ export default function EnterPageClient({
                   }
                 }}
                 disabled={!competitionClosed && !rulesConfirmed}
-                className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors"
+                className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors"
               >
                 {competitionClosed ? "Competition Closed" : "Continue to enter details"}
               </button>
@@ -559,17 +559,17 @@ export default function EnterPageClient({
               <button
                 type="button"
                 onClick={() => setCurrentStep(1)}
-                className="text-base text-slate-700 underline inline-block mb-4 mt-1 hover:text-slate-900 cursor-pointer"
+                className="text-base text-slate-600 underline inline-block mb-4 mt-1 hover:text-slate-900 cursor-pointer"
               >
                 &laquo; Back to step 1
               </button>
-              <p className="text-base text-slate-700 mb-6">
+              <p className="text-base text-slate-600 mb-6">
                 Tell us about yourself and how many books you&apos;re entering.
               </p>
 
               <form className="space-y-4" onSubmit={handleStep2Submit} noValidate>
                 <div>
-                  <label className="block text-base font-medium text-slate-700 mb-1" htmlFor="entry-name">
+                  <label className="block text-base font-medium text-slate-600 mb-1" htmlFor="entry-name">
                     Name
                   </label>
                   <input
@@ -591,7 +591,7 @@ export default function EnterPageClient({
                 </div>
 
                 <div>
-                  <label className="block text-base font-medium text-slate-700 mb-1" htmlFor="entry-email">
+                  <label className="block text-base font-medium text-slate-600 mb-1" htmlFor="entry-email">
                     Email address
                   </label>
                   <input
@@ -620,13 +620,13 @@ export default function EnterPageClient({
                     }}
                     className={`w-full px-4 py-2.5 text-base border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
                       authenticatedUser
-                        ? "bg-slate-100 text-slate-700 cursor-not-allowed"
+                        ? "bg-slate-100 text-slate-600 cursor-not-allowed"
                         : "bg-white"
                     }`}
                   />
 
                   {authenticatedUser && (
-                    <p className="text-sm text-slate-700 mt-1">
+                    <p className="text-sm text-slate-600 mt-1">
                       You are signed in. Your entry will be associated with this email address.
                     </p>
                   )}
@@ -636,7 +636,7 @@ export default function EnterPageClient({
                 </div>
 
                 <div>
-                  <label className="block text-base font-medium text-slate-700 mb-1" htmlFor="entry-phone-number">
+                  <label className="block text-base font-medium text-slate-600 mb-1" htmlFor="entry-phone-number">
                     Phone number (optional)
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-[calc(200px+3ch)_minmax(0,1fr)] gap-3">
@@ -677,7 +677,7 @@ export default function EnterPageClient({
                 </div>
 
                 <div>
-                  <p className="text-base font-medium text-slate-700 mb-2">
+                  <p className="text-base font-medium text-slate-600 mb-2">
                     Number of books you&apos;d like to enter
                   </p>
                   <div className="space-y-2">
@@ -698,7 +698,7 @@ export default function EnterPageClient({
                           }}
                           className="w-4 h-4 accent-primary"
                         />
-                        <span className="text-base text-slate-700">{option.label}</span>
+                        <span className="text-base text-slate-600">{option.label}</span>
                       </label>
                     ))}
                   </div>
@@ -712,7 +712,7 @@ export default function EnterPageClient({
                     {Array.from({ length: formData.bookCount }, (_, i) => (
                       <div key={i}>
                         <label
-                          className="block text-base font-medium text-slate-700 mb-1"
+                          className="block text-base font-medium text-slate-600 mb-1"
                           htmlFor={`book-title-${i}`}
                         >
                           {i === 0 ? "Book Title" : `Book Title ${i + 1}`}
@@ -769,7 +769,7 @@ export default function EnterPageClient({
                 <button
                   type="submit"
                   disabled={isFetchingIntent}
-                  className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-700 text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+                  className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-600 text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
                 >
                   {isFetchingIntent && (
                     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -789,11 +789,11 @@ export default function EnterPageClient({
               <button
                 type="button"
                 onClick={() => setCurrentStep(2)}
-                className="text-base text-slate-700 underline inline-block mb-4 mt-1 hover:text-slate-900 cursor-pointer"
+                className="text-base text-slate-600 underline inline-block mb-4 mt-1 hover:text-slate-900 cursor-pointer"
               >
                 &laquo; Back to step 2
               </button>
-              <p className="text-base text-slate-700 mb-6">
+              <p className="text-base text-slate-600 mb-6">
                 Total: &pound;{bookPrices[formData.bookCount]} for {formData.bookCount}{" "}
                 {formData.bookCount === 1 ? "book" : "books"}
               </p>
@@ -813,7 +813,7 @@ export default function EnterPageClient({
                   }}
                 />
               ) : (
-                <div className="flex items-center justify-center py-8 text-slate-700 text-base gap-2">
+                <div className="flex items-center justify-center py-8 text-slate-600 text-base gap-2">
                   <span className="w-4 h-4 border-2 border-slate-300 border-t-slate-500 rounded-full animate-spin" />
                   Loading payment form...
                 </div>
@@ -833,7 +833,7 @@ export default function EnterPageClient({
             className="bg-white rounded-xl shadow-lg max-w-md mx-4 p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-base text-slate-700 leading-relaxed">{modalMessage}</p>
+            <p className="text-base text-slate-600 leading-relaxed">{modalMessage}</p>
             <button
               type="button"
               onClick={() => setModalMessage(null)}

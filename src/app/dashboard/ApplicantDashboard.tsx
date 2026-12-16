@@ -99,7 +99,7 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                       ? "bg-[#23100A] border-[#23100A] text-[#FFE169]"
                       : isCompleted
                         ? "bg-[#FFE169] border-[#23100A] text-[#23100A]"
-                        : "bg-white border-slate-300 text-slate-700"
+                        : "bg-white border-slate-300 text-slate-600"
                   }`}
                   aria-current={isCurrent ? "step" : undefined}
                 >
@@ -110,8 +110,8 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                     isCurrent
                       ? "font-bold text-slate-900"
                       : isUpcoming
-                        ? "font-medium text-slate-700"
-                        : "font-medium text-slate-700"
+                        ? "font-medium text-slate-600"
+                        : "font-medium text-slate-600"
                   }`}
                 >
                   {pipelineStage.label}
@@ -139,7 +139,7 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                       ? "bg-[#23100A] border-[#23100A] text-[#FFE169]"
                       : isCompleted
                         ? "bg-[#FFE169] border-[#23100A] text-[#23100A]"
-                        : "bg-white border-slate-300 text-slate-700"
+                        : "bg-white border-slate-300 text-slate-600"
                   }`}
                   aria-current={isCurrent ? "step" : undefined}
                 >
@@ -162,8 +162,8 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                     isCurrent
                       ? "font-bold text-slate-900"
                       : isUpcoming
-                        ? "font-medium text-slate-700"
-                        : "font-medium text-slate-700"
+                        ? "font-medium text-slate-600"
+                        : "font-medium text-slate-600"
                   }`}
                 >
                   {pipelineStage.label}
@@ -225,7 +225,7 @@ function BookCard({
           <p
             className={
               outcome === "not_selected"
-                ? "text-sm font-semibold text-slate-700 mb-0.5"
+                ? "text-sm font-semibold text-slate-600 mb-0.5"
                 : "text-sm font-semibold text-emerald-900 mb-0.5"
             }
           >
@@ -234,7 +234,7 @@ function BookCard({
           <p
             className={
               outcome === "not_selected"
-                ? "text-base text-slate-700 leading-relaxed"
+                ? "text-base text-slate-600 leading-relaxed"
                 : "text-base text-emerald-900 leading-relaxed"
             }
           >
@@ -282,24 +282,24 @@ function SubmissionSection({
       <h2 className="text-xl font-semibold text-slate-900">{entryHeading}</h2>
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
         <div>
-          <dt className="text-slate-700">Competition</dt>
+          <dt className="text-slate-600">Competition</dt>
           <dd className="font-medium text-slate-900">
             {submission.competition.name}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-700">Date submitted</dt>
+          <dt className="text-slate-600">Date submitted</dt>
           <dd className="font-medium text-slate-900">{submittedLabel}</dd>
         </div>
         <div>
-          <dt className="text-slate-700">Books entered</dt>
+          <dt className="text-slate-600">Books entered</dt>
           <dd className="font-medium text-slate-900">
             {bookCount} {bookLabel}
           </dd>
         </div>
         {entryReference && (
           <div>
-            <dt className="text-slate-700">Reference</dt>
+            <dt className="text-slate-600">Reference</dt>
             <dd className="font-extrabold text-slate-900 tracking-wide">
               {entryReference}
             </dd>
@@ -322,7 +322,7 @@ function SubmissionSection({
       <div className="border-t border-slate-100 pt-4 space-y-3">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Your books</h3>
-          <p className="text-base text-slate-700 mt-0.5">
+          <p className="text-base text-slate-600 mt-0.5">
             Status and progress for each book in your entry.
           </p>
         </div>
@@ -391,12 +391,12 @@ export default function ApplicantDashboard({
           <button
             type="button"
             onClick={onSignOut}
-            className="-translate-y-[2px] text-base text-slate-700 font-bold underline hover:no-underline hover:text-slate-700"
+            className="-translate-y-[2px] text-base text-slate-600 font-bold underline hover:no-underline hover:text-slate-600"
           >
             Sign out
           </button>
         </div>
-        <p className="text-base text-slate-700 mt-1">
+        <p className="text-base text-slate-600 mt-1">
           Track your Maya Poetry Book Awards entries.
         </p>
       </div>
@@ -407,11 +407,11 @@ export default function ApplicantDashboard({
         </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
           <div>
-            <dt className="text-slate-700">Name</dt>
+            <dt className="text-slate-600">Name</dt>
             <dd className="font-medium text-slate-900">{data.name}</dd>
           </div>
           <div>
-            <dt className="text-slate-700">Email</dt>
+            <dt className="text-slate-600">Email</dt>
             <dd className="font-medium text-slate-900 break-all">
               {data.email}
             </dd>
@@ -422,13 +422,13 @@ export default function ApplicantDashboard({
       {data.submissions.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
           <BookOpen
-            className="mx-auto mb-4 h-12 w-12 text-slate-700"
+            className="mx-auto mb-4 h-12 w-12 text-slate-600"
             strokeWidth={1.5}
           />
           <h2 className="text-xl font-semibold text-slate-900">
             No entries yet
           </h2>
-          <p className="mx-auto mt-3 max-w-md text-base text-slate-700">
+          <p className="mx-auto mt-3 max-w-md text-base text-slate-600">
             Once you complete a competition entry, your books and their
             progress will appear here.
           </p>

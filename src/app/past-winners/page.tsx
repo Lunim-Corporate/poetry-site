@@ -101,7 +101,7 @@ export default async function PastWinnersPage() {
                     <div className="mt-4 text-right">
                       <Link
                         href={`/past-winners/${yearNumber}`}
-                        className="text-md font-medium text-slate-700 hover:text-primary transition-colors underline underline-offset-2 hover:no-underline"
+                        className="text-md font-medium text-slate-600 hover:text-primary transition-colors underline underline-offset-2 hover:no-underline"
                       >
                         View the {yearNumber} competition {announcement.toLowerCase()}{" "}
                         &raquo;
@@ -145,7 +145,7 @@ export default async function PastWinnersPage() {
                             className={`py-3 ${
                               index === 0
                                 ? "font-bold text-slate-900"
-                                : "font-semibold text-slate-700"
+                                : "font-semibold text-slate-600"
                             }`}
                           >
                             {level}
@@ -178,7 +178,7 @@ export default async function PastWinnersPage() {
                               className={`md:hidden mb-2 text-left w-full text-base sm:text-lg ${
                                 isFirst
                                   ? "font-bold text-slate-900"
-                                  : "font-semibold text-slate-700"
+                                  : "font-semibold text-slate-600"
                               }`}
                             >
                               {level}
@@ -211,11 +211,11 @@ export default async function PastWinnersPage() {
                                 </div>
                               )
                             ) : isFirst ? (
-                              <div className="w-full md:max-w-[280px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-700">
+                              <div className="w-full md:max-w-[280px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-600">
                                 TBD
                               </div>
                             ) : (
-                              <div className="w-full md:max-w-[140px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-700">
+                              <div className="w-full md:max-w-[140px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-600">
                                 TBD
                               </div>
                             )}
@@ -235,13 +235,13 @@ export default async function PastWinnersPage() {
                                   </em>
                                 )}
                                 {winner.location && (
-                                  <span className="text-slate-700 block text-base">
+                                  <span className="text-slate-600 block text-base">
                                     {winner.location}
                                   </span>
                                 )}
                               </p>
                             ) : (
-                              <p className="text-base text-slate-700 text-left md:text-center w-full">
+                              <p className="text-base text-slate-600 text-left md:text-center w-full">
                                 Winner to be announced
                               </p>
                             )}
@@ -269,7 +269,7 @@ export default async function PastWinnersPage() {
                   <div className="mt-4 text-right">
                     <Link
                       href={`/past-winners/${yearNumber}`}
-                      className="text-md font-medium text-slate-700 hover:text-primary transition-colors underline underline-offset-2 hover:no-underline"
+                      className="text-md font-medium text-slate-600 hover:text-primary transition-colors underline underline-offset-2 hover:no-underline"
                     >
                       More details plus the {yearNumber} shortlist &raquo;
                     </Link>
@@ -292,7 +292,7 @@ export default async function PastWinnersPage() {
                   <Link
                     key={year}
                     href={`/past-winners/${year}`}
-                    className="text-center px-4 py-3 border border-slate-200 rounded-lg font-medium text-slate-700 hover:border-primary hover:text-primary hover:bg-primary/5 transition-colors"
+                    className="text-center px-4 py-3 border border-slate-200 rounded-lg font-medium text-slate-600 hover:border-primary hover:text-primary hover:bg-primary/5 transition-colors"
                   >
                     {year} Winners
                   </Link>

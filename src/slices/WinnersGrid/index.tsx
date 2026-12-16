@@ -23,7 +23,7 @@ export default function WinnersGrid({ slice }: SliceComponentProps<WinnersGridSl
           <h2 className="text-2xl font-bold text-slate-900 mb-6">1st Prize</h2>
 
           {firstPlace.book_title && (
-            <h3 className="text-xl font-semibold text-slate-700 mb-6">
+            <h3 className="text-xl font-semibold text-slate-600 mb-6">
               {firstPlace.book_title}
               {firstPlace.author && (
                 <>: {firstPlace.author}{firstPlace.author_2 && ` & ${firstPlace.author_2}`}</>
@@ -73,7 +73,7 @@ export default function WinnersGrid({ slice }: SliceComponentProps<WinnersGridSl
           )}
 
           {firstPlace.literary_history && (
-            <div className={`${proseClasses} prose-em:text-slate-700 mt-6`}>
+            <div className={`${proseClasses} prose-em:text-slate-600 mt-6`}>
               <h3 className="text-lg font-semibold text-slate-900 mb-3 pb-2 border-b border-slate-200 not-prose">
                 Literary History
               </h3>

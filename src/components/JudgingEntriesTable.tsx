@@ -57,7 +57,7 @@ export default function JudgingEntriesTable({
 
   if (rows.length === 0) {
     return (
-      <p className="text-base text-slate-700 py-8 text-center border border-dashed border-slate-200 rounded-lg">
+      <p className="text-base text-slate-600 py-8 text-center border border-dashed border-slate-200 rounded-lg">
         {emptyMessage}
       </p>
     );
@@ -160,23 +160,23 @@ function TableRowGroup({
           {row.applicantName}
         </td>
         <td className="px-3 py-2.5 italic text-slate-800 align-middle">{row.bookTitle}</td>
-        <td className="px-3 py-2.5 font-semibold tracking-wide text-slate-700 align-middle whitespace-nowrap">
+        <td className="px-3 py-2.5 font-semibold tracking-wide text-slate-600 align-middle whitespace-nowrap">
           {row.reference}
         </td>
         <td className="px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
           {formatDate(row.enteredDate)}
         </td>
-        <td className="px-3 py-2.5 text-slate-700 align-middle whitespace-nowrap">
+        <td className="px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
           {row.stageLabel}
         </td>
         {showHeadCols && (
           <>
-            <td className="px-3 py-2.5 text-slate-700 align-middle">
+            <td className="px-3 py-2.5 text-slate-600 align-middle">
               {row.judgeName ?? (
                 <span className="font-medium text-amber-800">Unassigned</span>
               )}
             </td>
-            <td className="px-3 py-2.5 text-slate-700 align-middle tabular-nums whitespace-nowrap">
+            <td className="px-3 py-2.5 text-slate-600 align-middle tabular-nums whitespace-nowrap">
               {typeof row.paymentAmountGBP === "number"
                 ? formatGBP(row.paymentAmountGBP)
                 : "—"}

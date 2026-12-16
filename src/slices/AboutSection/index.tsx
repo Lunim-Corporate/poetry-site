@@ -40,7 +40,7 @@ export default function AboutSection({ slice }: SliceComponentProps<AboutSection
         <FadeIn>
           <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
             <div
-              className={`${proseClasses} prose-p:text-slate-700 prose-p:font-medium`}
+              className={`${proseClasses} prose-p:text-slate-600 prose-p:font-medium`}
             >
               <PrismicRichText field={intro} />
             </div>

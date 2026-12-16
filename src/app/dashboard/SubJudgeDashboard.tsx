@@ -32,7 +32,7 @@ const selectClassName =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
 
 const textareaClassName =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] min-h-[112px] resize-y";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] min-h-[112px] resize-y";
 
 function countWords(text: string): number {
   const trimmed = text.trim();
@@ -226,7 +226,7 @@ export default function SubJudgeDashboard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Post books to head judge</h1>
-            <p className="text-base text-slate-700 mt-1">
+            <p className="text-base text-slate-600 mt-1">
               {judgeName} · next step after submitting your shortlist
             </p>
           </div>
@@ -246,7 +246,7 @@ export default function SubJudgeDashboard({
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-3">
           <h2 className="text-lg font-semibold text-slate-900">Print label and post</h2>
-          <p className="text-base text-slate-700">
+          <p className="text-base text-slate-600">
             Click &ldquo;Print label&rdquo;, stick the label on the parcel, and send all{" "}
             {shortlisted.length} books to the head judge. Include each book&apos;s entry
             reference on the parcel.
@@ -262,7 +262,7 @@ export default function SubJudgeDashboard({
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-3">
           <h2 className="text-lg font-semibold text-slate-900">Books to post</h2>
-          <p className="text-base text-slate-700">
+          <p className="text-base text-slate-600">
             Your shortlist of {shortlisted.length} books for the head judge.
           </p>
           <ol className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
@@ -274,7 +274,7 @@ export default function SubJudgeDashboard({
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900 italic">{book.bookTitle}</p>
                   <p className="text-sm text-slate-600 mt-0.5">{book.applicantName}</p>
-                  <p className="text-sm font-semibold text-slate-700 tracking-wide mt-0.5">
+                  <p className="text-sm font-semibold text-slate-600 tracking-wide mt-0.5">
                     {book.reference}
                   </p>
                 </div>
@@ -303,7 +303,7 @@ export default function SubJudgeDashboard({
     return (
       <div className="space-y-4 max-w-2xl">
         {multiBook && (
-          <p className="text-sm font-medium text-slate-700">
+          <p className="text-sm font-medium text-slate-600">
             {book.bookIndexFromApplicant} of {book.booksFromApplicant} from this applicant
           </p>
         )}
@@ -348,7 +348,7 @@ export default function SubJudgeDashboard({
             className={`inline-flex items-center justify-center w-10 h-10 rounded-lg border-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               starred
                 ? "border-[#23100A] bg-[#FFE169] text-[#23100A]"
-                : "border-slate-300 text-slate-700 hover:border-[#23100A] hover:text-[#23100A]"
+                : "border-slate-300 text-slate-600 hover:border-[#23100A] hover:text-[#23100A]"
             }`}
           >
             <Star
@@ -367,14 +367,14 @@ export default function SubJudgeDashboard({
             {reviewed ? "Reviewed" : "Not yet reviewed"}
           </span>
           {reviewBlocked && (
-            <p className="text-sm text-slate-700">Write a review before shortlisting</p>
+            <p className="text-sm text-slate-600">Write a review before shortlisting</p>
           )}
         </div>
 
         <div>
           <label
             htmlFor={`review-${book.id}`}
-            className="block text-sm font-medium text-slate-700 mb-1"
+            className="block text-sm font-medium text-slate-600 mb-1"
           >
             Review
           </label>
@@ -388,7 +388,7 @@ export default function SubJudgeDashboard({
           />
           <p
             className={`mt-1.5 text-sm ${
-              reviewReady ? "text-emerald-700" : "text-slate-700"
+              reviewReady ? "text-emerald-700" : "text-slate-600"
             }`}
           >
             {wordCount} / {MIN_REVIEW_WORDS} words minimum
@@ -403,10 +403,10 @@ export default function SubJudgeDashboard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Sub-judge dashboard</h1>
-          <p className="text-base text-slate-700 mt-1">
+          <p className="text-base text-slate-600 mt-1">
             {judgeName} · books assigned to you only
           </p>
-          <p className="text-sm text-slate-700 mt-0.5">{judgeEmail}</p>
+          <p className="text-sm text-slate-600 mt-0.5">{judgeEmail}</p>
         </div>
         <div className="flex flex-col items-end gap-3">
           <DashboardHeaderActions
@@ -418,14 +418,14 @@ export default function SubJudgeDashboard({
             type="button"
             disabled={!canSubmit}
             onClick={() => setConfirmOpen(true)}
-            className="border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+            className="border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
           >
             Submit the shortlist
           </button>
         </div>
       </div>
 
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-slate-600">
         Shortlist {starredIds.length}/{TOP10_LIMIT}
         {starredIds.length > 0 && starredIds.length < TOP10_LIMIT
           ? ` — select ${TOP10_LIMIT - starredIds.length} more to enable submission`
@@ -437,7 +437,7 @@ export default function SubJudgeDashboard({
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">My entries</h2>
-          <p className="text-base text-slate-700 mt-0.5">
+          <p className="text-base text-slate-600 mt-0.5">
             Expand a row to write a review, mark as reviewed, or shortlist.
           </p>
         </div>
@@ -453,13 +453,13 @@ export default function SubJudgeDashboard({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, reference number, or book title"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]"
             />
           </div>
           <div className="min-w-[11rem] max-w-xs">
             <label
               htmlFor="sub-judge-entries-filter"
-              className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
+              className="block text-sm font-semibold uppercase tracking-wide text-slate-600 mb-1"
             >
               Show
             </label>
@@ -477,7 +477,7 @@ export default function SubJudgeDashboard({
           </div>
         </div>
 
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-slate-600">
           Showing {filteredBooks.length} of {books.length} books
         </p>
 
@@ -551,7 +551,7 @@ function SubJudgeSkeleton() {
           className="h-5 w-5 rounded-full border-2 border-[#23100A] border-t-transparent animate-spin"
           aria-hidden
         />
-        <span className="text-base text-slate-700">Loading your entries…</span>
+        <span className="text-base text-slate-600">Loading your entries…</span>
       </div>
       <div className="h-8 w-56 rounded-lg bg-slate-200/80 animate-pulse" />
       <div className="h-12 rounded-lg bg-slate-100 animate-pulse" />

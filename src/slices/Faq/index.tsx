@@ -37,7 +37,7 @@ export default function Faq({ slice }: SliceComponentProps<FaqSliceData>) {
               >
                 <summary className="flex items-center justify-between gap-4 py-4 cursor-pointer font-medium text-slate-900 hover:text-primary transition-colors list-none">
                   <span>{item.question}</span>
-                  <span className="text-slate-700 text-xl font-light shrink-0">
+                  <span className="text-slate-600 text-xl font-light shrink-0">
                     {openIndex === index ? "−" : "+"}
                   </span>
                 </summary>

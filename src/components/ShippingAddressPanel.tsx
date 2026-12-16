@@ -43,7 +43,7 @@ export default function ShippingAddressPanel({
         }
       >
         <div>
-          <h3 className="text-base font-semibold text-slate-700 mt-0 mb-2">Address</h3>
+          <h3 className="text-base font-semibold text-slate-600 mt-0 mb-2">Address</h3>
           <p className="text-base text-slate-600 leading-relaxed">
             <strong>{shipping.name}</strong>
             <br />
@@ -63,7 +63,7 @@ export default function ShippingAddressPanel({
 
         {showReference && (
           <div>
-            <h3 className="text-base font-semibold text-slate-700 mt-0 mb-3">Reference</h3>
+            <h3 className="text-base font-semibold text-slate-600 mt-0 mb-3">Reference</h3>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={qrDataUrl}

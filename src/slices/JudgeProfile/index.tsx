@@ -6,7 +6,7 @@ import type { JudgeProfileSliceData, SliceComponentProps } from "@/types";
 
 /** Rich text blocks — explicit selectors: `prose` requires @tailwindcss/typography (not installed). */
 const richTextClasses =
-  "max-w-none [&_p]:text-slate-600 [&_p]:leading-relaxed [&_p+p]:mt-6 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_li]:text-slate-600 [&_li]:pl-1 [&_strong]:font-semibold [&_strong]:text-slate-900 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-primary-light [&_em]:italic [&_em]:text-slate-700";
+  "max-w-none [&_p]:text-slate-600 [&_p]:leading-relaxed [&_p+p]:mt-6 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_li]:text-slate-600 [&_li]:pl-1 [&_strong]:font-semibold [&_strong]:text-slate-900 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-primary-light [&_em]:italic [&_em]:text-slate-600";
 
 export default function JudgeProfile({ slice }: SliceComponentProps<JudgeProfileSliceData>) {
   const books = slice.primary.books || [];
@@ -26,7 +26,7 @@ export default function JudgeProfile({ slice }: SliceComponentProps<JudgeProfile
           </h2>
         )}
         {(slice.primary.title || slice.primary.location) && (
-          <p className="text-slate-700 mt-1">
+          <p className="text-slate-600 mt-1">
             {[slice.primary.title, slice.primary.location]
               .filter(Boolean)
               .join(" | ")}
@@ -104,7 +104,7 @@ export default function JudgeProfile({ slice }: SliceComponentProps<JudgeProfile
                   </div>
                 )}
                 {book.book_title && (
-                  <p className="mt-2 text-base font-medium text-slate-700 group-hover:text-primary transition-colors">
+                  <p className="mt-2 text-base font-medium text-slate-600 group-hover:text-primary transition-colors">
                     {book.book_title}
                   </p>
                 )}

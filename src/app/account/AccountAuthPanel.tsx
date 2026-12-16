@@ -11,7 +11,7 @@
 // type Tab = "login" | "signup";
 
 // const inputClassName =
-//   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
+//   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
 
 // const primaryButtonClassName =
 //   "w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:opacity-60 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg text-base transition-colors";
@@ -87,7 +87,7 @@
 //           className={`flex-1 rounded-md px-4 py-2.5 text-base font-semibold transition-colors ${
 //             tab === "login"
 //               ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-//               : "text-slate-700 hover:text-slate-700 border border-transparent"
+//               : "text-slate-600 hover:text-slate-600 border border-transparent"
 //           }`}
 //         >
 //           Log in
@@ -100,7 +100,7 @@
 //           className={`flex-1 rounded-md px-4 py-2.5 text-base font-semibold transition-colors ${
 //             tab === "signup"
 //               ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-//               : "text-slate-700 hover:text-slate-700 border border-transparent"
+//               : "text-slate-600 hover:text-slate-600 border border-transparent"
 //           }`}
 //         >
 //           Sign up
@@ -110,7 +110,7 @@
 //       <h1 className="text-xl font-semibold text-slate-900 mb-1">
 //         {tab === "login" ? "Log in to your account" : "Create your account"}
 //       </h1>
-//       <p className="text-base text-slate-700 mb-5">
+//       <p className="text-base text-slate-600 mb-5">
 //         {tab === "login"
 //           ? "Track your entry status, judge progress and results."
 //           : "Link your paid entry so you can track progress and results."}
@@ -127,7 +127,7 @@
 
 //       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
 //         <div>
-//           <label htmlFor="auth-email" className="block text-base font-medium text-slate-700 mb-1">
+//           <label htmlFor="auth-email" className="block text-base font-medium text-slate-600 mb-1">
 //             Email
 //           </label>
 //           <input
@@ -144,7 +144,7 @@
 //         </div>
 
 //         <div>
-//           <label htmlFor="auth-password" className="block text-base font-medium text-slate-700 mb-1">
+//           <label htmlFor="auth-password" className="block text-base font-medium text-slate-600 mb-1">
 //             Password
 //           </label>
 //           <input
@@ -163,7 +163,7 @@
 //           <div>
 //             <label
 //               htmlFor="auth-entry-reference"
-//               className="block text-base font-medium text-slate-700 mb-1"
+//               className="block text-base font-medium text-slate-600 mb-1"
 //             >
 //               Entry reference number
 //             </label>
@@ -177,7 +177,7 @@
 //               placeholder="MAYA-2026-XXXXXXXX"
 //               autoComplete="off"
 //             />
-//             <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">
+//             <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
 //               You&apos;ll find this on your entry confirmation page or email, e.g.
 //               MAYA-2026-XXXXXXX
 //             </p>
@@ -197,10 +197,10 @@
 
 //       {tab === "login" && (
 //         <div className="mt-5 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3">
-//           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-700 mb-1.5">
+//           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
 //             Prototype logins
 //           </p>
-//           <ul className="space-y-1 text-sm text-slate-700 leading-relaxed">
+//           <ul className="space-y-1 text-sm text-slate-600 leading-relaxed">
 //             <li>
 //               <span className="font-medium text-slate-600">Applicant</span> —{" "}
 //               applicant@demo.maya / Demo1234
@@ -222,7 +222,7 @@
 //           {/* TODO: wire forgot-password flow */}
 //           <Link
 //             href="/account"
-//             className="text-sm text-slate-700 underline hover:text-slate-700"
+//             className="text-sm text-slate-600 underline hover:text-slate-600"
 //           >
 //             Forgot password?
 //           </Link>
@@ -253,7 +253,7 @@ type RegisterResponse = {
 };
 
 const inputClassName =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
 
 const primaryButtonClassName =
   "w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:opacity-60 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg text-base transition-colors";
@@ -377,7 +377,7 @@ export default function AccountAuthPanel() {
           className={`flex-1 rounded-md px-4 py-2.5 text-base font-semibold transition-colors ${
             tab === "login"
               ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-              : "text-slate-700 hover:text-slate-700 border border-transparent"
+              : "text-slate-600 hover:text-slate-600 border border-transparent"
           }`}
         >
           Log in
@@ -391,7 +391,7 @@ export default function AccountAuthPanel() {
           className={`flex-1 rounded-md px-4 py-2.5 text-base font-semibold transition-colors ${
             tab === "signup"
               ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-              : "text-slate-700 hover:text-slate-700 border border-transparent"
+              : "text-slate-600 hover:text-slate-600 border border-transparent"
           }`}
         >
           Sign up
@@ -411,7 +411,7 @@ export default function AccountAuthPanel() {
           follow the instructions in that message.
         </p>
       ) : (
-        <p className="text-base text-slate-700 mb-5">
+        <p className="text-base text-slate-600 mb-5">
           {tab === "login"
             ? "Track your entry status, judge progress and results."
             : "Create your Maya account to manage your competition entries."}
@@ -445,7 +445,7 @@ export default function AccountAuthPanel() {
           <div>
             <label
               htmlFor="auth-name"
-              className="block text-base font-medium text-slate-700 mb-1"
+              className="block text-base font-medium text-slate-600 mb-1"
             >
               Full name <span className="text-red-500">*</span>
             </label>
@@ -469,7 +469,7 @@ export default function AccountAuthPanel() {
         <div>
           <label
             htmlFor="auth-email"
-            className="block text-base font-medium text-slate-700 mb-1"
+            className="block text-base font-medium text-slate-600 mb-1"
           >
             Email <span className="text-red-500">*</span>
           </label>
@@ -490,7 +490,7 @@ export default function AccountAuthPanel() {
         <div>
           <label
             htmlFor="auth-password"
-            className="block text-base font-medium text-slate-700 mb-1"
+            className="block text-base font-medium text-slate-600 mb-1"
           >
             Password <span className="text-red-500">*</span>
           </label>
@@ -514,7 +514,7 @@ export default function AccountAuthPanel() {
           />
 
           {tab === "signup" && (
-            <p className="mt-1.5 text-sm text-slate-700">
+            <p className="mt-1.5 text-sm text-slate-600">
               Use at least 8 characters.
             </p>
           )}
@@ -541,7 +541,7 @@ export default function AccountAuthPanel() {
       {/* Forgot password */}
       {tab === "login" && (
         <div className="mt-4 text-center">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-slate-600">
             FORGOT PASSWORD LINK TODO.
           </p>
         </div>

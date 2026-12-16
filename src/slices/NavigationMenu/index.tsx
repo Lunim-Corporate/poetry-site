@@ -385,7 +385,7 @@ export default function NavigationMenu({
                     </Link>
                     <button
                       onClick={() => setMobileDropdownOpen(!mobileDropdownOpen)}
-                      className="px-4 py-3 rounded-r-lg border-l border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="px-4 py-3 rounded-r-lg border-l border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
                     >
                       <span
                         className={`inline-block transition-transform ${mobileDropdownOpen ? "rotate-180" : ""}`}
