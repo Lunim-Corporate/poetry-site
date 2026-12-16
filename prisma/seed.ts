@@ -178,7 +178,7 @@ async function main() {
           create: {
             reference: "DEMO-0001",
             title: "Riverlight",
-            status: "RECEIVED",
+            status: "SUB_RECEIVED",
           },
         },
       },

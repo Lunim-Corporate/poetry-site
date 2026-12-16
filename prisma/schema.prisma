@@ -20,11 +20,13 @@ enum Role {
 
 enum BookStatus {
   SUBMITTED
-  RECEIVED
+  SUB_RECEIVED
   SUB_SELECTED
   SUB_SENT
   SUB_REJECTED
   MAIN_RECEIVED
+  MAIN_REJECTED
+  PRIZEWINNER
 }
 
 enum CheckoutStatus {

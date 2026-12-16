@@ -130,14 +130,18 @@ export function bookStatusToPipeline(
   switch (status) {
     case "SUBMITTED":
       return { stage: "entered" };
-    case "RECEIVED":
+    case "SUB_RECEIVED":
       return { stage: "book_posted" };
     case "SUB_SELECTED":
     case "SUB_SENT":
     case "MAIN_RECEIVED":
       return { stage: "in_judging" };
     case "SUB_REJECTED":
+    case "MAIN_REJECTED":
       return { stage: "final_result", outcome: "not_selected" };
+    case "PRIZEWINNER":
+      // Prefer the linked prize name (handled above); fall back if unset.
+      return { stage: "final_result", outcome: "first_prize" };
     default:
       return { stage: "entered" };
   }
