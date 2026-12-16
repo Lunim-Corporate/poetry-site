@@ -205,7 +205,7 @@ function BookCard({
           : "";
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
+    <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-5">
       <h3 className="text-lg font-semibold text-slate-900">
         <span className="italic font-normal text-slate-800">
           {book.title}
@@ -278,7 +278,7 @@ function SubmissionSection({
       : "Entry details";
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
+    <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-5">
       <h2 className="text-xl font-semibold text-slate-900">{entryHeading}</h2>
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
         <div>
@@ -401,7 +401,7 @@ export default function ApplicantDashboard({
         </p>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm">
         <h2 className="text-xl font-semibold text-slate-900 mb-4">
           Account details
         </h2>
@@ -420,7 +420,7 @@ export default function ApplicantDashboard({
       </div>
 
       {data.submissions.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 sm:px-6 py-12 text-center shadow-sm">
           <BookOpen
             className="mx-auto mb-4 h-12 w-12 text-slate-600"
             strokeWidth={1.5}

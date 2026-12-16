@@ -228,7 +228,7 @@ export default function DashboardGate({
   if (role === "ENTRANT" && entrantData) {
     return (
       <section className="py-10 md:py-12 font-sans">
-        <div className="max-w-5xl mx-auto px-6">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6">
           <ApplicantDashboard
             data={entrantData}
             onSignOut={handleSignOut}
@@ -240,8 +240,8 @@ export default function DashboardGate({
 
   return (
     <section className="py-12 font-sans">
-      <div className="mx-auto max-w-2xl px-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-8">
+      <div className="mx-auto max-w-2xl px-3 sm:px-6">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-6">
           <h1 className="text-2xl font-bold text-slate-900">
             Dashboard
           </h1>
