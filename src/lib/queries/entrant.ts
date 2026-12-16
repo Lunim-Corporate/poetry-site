@@ -34,13 +34,18 @@ export async function getEntrantSubmissions(entrantId: string) {
           reference: true,
           title: true,
           status: true,
-          qrCodeUrl: true,
           createdAt: true,
-          prize: {
+          judgements: {
+            where: { prizeId: { not: null } },
             select: {
-              id: true,
-              name: true,
+              prize: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
             },
+            take: 1,
           },
         },
         orderBy: {

@@ -9,11 +9,12 @@ import JudgingEntriesTable, {
 } from "@/components/JudgingEntriesTable";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 import {
+  markSubJudgeShortlistPosted,
   saveSubJudgeReview,
   setSubJudgePassed,
   setSubJudgeReceived,
-  setSubJudgeShortlisted,
-  submitSubJudgeShortlist,
+  setSubJudgeSelected,
+  submitJudgeSelection,
 } from "@/app/dashboard/subjudge-actions";
 
 type EntriesFilter =
@@ -43,10 +44,12 @@ function statusLabelForBook(
     case "SUB_RECEIVED":
       return "Received";
     case "SUB_SELECTED":
+    case "SUB_FORWARDED":
       return "Selected";
+    case "SUB_POSTED":
+      return "Posted";
     case "SUB_REJECTED":
       return "Rejected";
-    case "SUB_SENT":
     case "MAIN_RECEIVED":
     case "MAIN_REJECTED":
     case "PRIZEWINNER":
@@ -62,7 +65,8 @@ function statusToneForBook(
   if (status === "SUB_REJECTED") return "rejected";
   if (
     status === "SUB_SELECTED" ||
-    status === "SUB_SENT" ||
+    status === "SUB_FORWARDED" ||
+    status === "SUB_POSTED" ||
     status === "MAIN_RECEIVED" ||
     status === "MAIN_REJECTED" ||
     status === "PRIZEWINNER"
@@ -118,17 +122,20 @@ export default function SubJudgeDashboard({
   } | null>(null);
   const [rowWarningFading, setRowWarningFading] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [incompleteOpen, setIncompleteOpen] = useState(false);
+  const [forwardedLockedOpen, setForwardedLockedOpen] = useState(false);
+  const [postedLockedOpen, setPostedLockedOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [entriesFilter, setEntriesFilter] = useState<EntriesFilter>("all");
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, string>>(
     () =>
-      Object.fromEntries(books.map((book) => [book.id, book.feedback]))
+      Object.fromEntries(books.map((book) => [book.id, book.subReview]))
   );
   const [qrDataUrl, setQrDataUrl] = useState("");
 
   useEffect(() => {
     setReviewDrafts(
-      Object.fromEntries(books.map((book) => [book.id, book.feedback]))
+      Object.fromEntries(books.map((book) => [book.id, book.subReview]))
     );
   }, [books]);
 
@@ -212,11 +219,15 @@ export default function SubJudgeDashboard({
   );
 
   const top10Full = starredIds.length >= shortlistTarget && shortlistTarget > 0;
-  const canSubmit =
-    shortlistTarget > 0 &&
-    starredIds.length === shortlistTarget &&
-    !submitted &&
-    !isPending;
+  const selectionReady =
+    shortlistTarget > 0 && starredIds.length === shortlistTarget;
+  const posted = books.some(
+    (book) =>
+      book.status === "SUB_POSTED" ||
+      book.status === "MAIN_RECEIVED" ||
+      book.status === "MAIN_REJECTED" ||
+      book.status === "PRIZEWINNER"
+  );
 
   function getReviewText(bookId: string): string {
     return reviewDrafts[bookId] ?? "";
@@ -274,7 +285,7 @@ export default function SubJudgeDashboard({
 
     runAction(async () => {
       await saveSubJudgeReview(id, getReviewText(id));
-      await setSubJudgeShortlisted(id, !alreadyStarred);
+      await setSubJudgeSelected(id, !alreadyStarred);
     });
   }
 
@@ -285,7 +296,7 @@ export default function SubJudgeDashboard({
   function handleReviewBlur(id: string) {
     if (submitted) return;
     const draft = reviewDrafts[id] ?? "";
-    const saved = books.find((book) => book.id === id)?.feedback ?? "";
+    const saved = books.find((book) => book.id === id)?.subReview ?? "";
     if (draft.trim() === saved.trim()) return;
 
     runAction(async () => {
@@ -296,19 +307,28 @@ export default function SubJudgeDashboard({
   function confirmSubmit() {
     setConfirmOpen(false);
     runAction(async () => {
-      await submitSubJudgeShortlist();
+      await submitJudgeSelection();
+      setEntriesFilter("selected");
+    });
+  }
+
+  function markAsPosted() {
+    if (isPending) return;
+    if (posted) {
+      setPostedLockedOpen(true);
+      return;
+    }
+    runAction(async () => {
+      await markSubJudgeShortlistPosted();
     });
   }
 
   useEffect(() => {
-    if (!submitted || shortlisted.length === 0) return;
+    if (!submitted || !shortlistParcelReference) return;
     let cancelled = false;
     async function generateQr() {
       const QRCode = (await import("qrcode")).default;
-      const payload = shortlisted
-        .map((book) => `${book.reference}:${book.id}`)
-        .join("|");
-      const dataUrl = await QRCode.toDataURL(payload, {
+      const dataUrl = await QRCode.toDataURL(shortlistParcelReference!, {
         width: 224,
         margin: 1,
         color: { dark: "#0f172a", light: "#ffffff" },
@@ -319,94 +339,7 @@ export default function SubJudgeDashboard({
     return () => {
       cancelled = true;
     };
-  }, [submitted, shortlisted]);
-
-  if (submitted) {
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              Post books to head judge
-            </h1>
-            <p className="text-base text-slate-600 mt-1">
-              {data.judgeName} · next step after submitting your shortlist
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="text-sm text-slate-600 underline hover:text-slate-600"
-          >
-            Sign out
-          </button>
-        </div>
-
-        <div
-          className="border-2 border-emerald-400 rounded-xl bg-emerald-50 px-4 py-3 font-medium text-base text-emerald-800"
-          role="status"
-        >
-          Your shortlist has been submitted. Please post these books to the
-          head judge.
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-3">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Print label and post
-          </h2>
-          <p className="text-base text-slate-600">
-            Click &ldquo;Print label&rdquo;, stick the label on the parcel, and
-            send all {shortlisted.length} books to the head judge. Include each
-            book&apos;s entry reference on the parcel.
-          </p>
-          {headJudgeShipping ? (
-            <ShippingAddressPanel
-              shipping={headJudgeShipping}
-              reference={shortlistParcelReference}
-              qrDataUrl={qrDataUrl}
-              showPrintButton={Boolean(qrDataUrl)}
-              printLabelId="print-label-head-judge"
-            />
-          ) : (
-            <p className="text-base text-slate-600">
-              Head judge posting address is not available yet. Contact the
-              organisers before posting.
-            </p>
-          )}
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-3">
-          <h2 className="text-lg font-semibold text-slate-900">Books to post</h2>
-          <p className="text-base text-slate-600">
-            Your shortlist of {shortlisted.length} books for the head judge.
-          </p>
-          <ol className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
-            {shortlisted.map((book, index) => (
-              <li
-                key={book.id}
-                className="flex items-start gap-3 px-4 py-3.5 bg-white"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FFE169] border-2 border-[#23100A] text-sm font-bold text-[#23100A]">
-                  {index + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 italic">
-                    {book.bookTitle}
-                  </p>
-                  <p className="text-sm text-slate-600 mt-0.5">
-                    {book.applicantName}
-                  </p>
-                  <p className="text-sm font-semibold text-slate-600 tracking-wide mt-0.5">
-                    {book.reference}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-    );
-  }
+  }, [submitted, shortlistParcelReference]);
 
   function renderBookDetail(row: JudgingTableRow) {
     const book = books.find((item) => item.id === row.id);
@@ -447,7 +380,13 @@ export default function SubJudgeDashboard({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => toggleReceived(book.id)}
+              onClick={() => {
+                if (submitted) {
+                  setForwardedLockedOpen(true);
+                  return;
+                }
+                toggleReceived(book.id);
+              }}
               disabled={isPending}
               aria-pressed={received}
               className={receivedButtonClass}
@@ -456,41 +395,57 @@ export default function SubJudgeDashboard({
             </button>
             {received && (
               <>
-                <button
-                  type="button"
-                  onClick={() => togglePassed(book.id)}
-                  disabled={isPending}
-                  className={rejectButtonClass}
-                >
-                  {passed ? "Rejected" : "Reject"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleStar(book.id)}
-                  disabled={isPending}
-                  aria-disabled={selectionFull || undefined}
-                  title={
-                    starred
-                      ? "Remove from selection"
-                      : selectionFull
-                        ? "Selection is full"
-                        : "Add to selection"
-                  }
-                  aria-pressed={starred}
-                  aria-label={
-                    starred
-                      ? `Remove ${book.bookTitle} from selection`
-                      : `Add ${book.bookTitle} to selection`
-                  }
-                  className={selectButtonClass}
-                >
-                  <Star
-                    className="w-5 h-5"
-                    fill={starred ? "currentColor" : "none"}
-                    strokeWidth={2}
-                  />
-                  {starred ? "Selected" : "Select"}
-                </button>
+                {(!submitted || passed) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (submitted) {
+                        setForwardedLockedOpen(true);
+                        return;
+                      }
+                      togglePassed(book.id);
+                    }}
+                    disabled={isPending}
+                    className={rejectButtonClass}
+                  >
+                    {passed ? "Rejected" : "Reject"}
+                  </button>
+                )}
+                {(!submitted || starred) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (submitted) {
+                        setForwardedLockedOpen(true);
+                        return;
+                      }
+                      toggleStar(book.id);
+                    }}
+                    disabled={isPending}
+                    aria-disabled={selectionFull || undefined}
+                    title={
+                      starred
+                        ? "Remove from selection"
+                        : selectionFull
+                          ? "Selection is full"
+                          : "Add to selection"
+                    }
+                    aria-pressed={starred}
+                    aria-label={
+                      starred
+                        ? `Remove ${book.bookTitle} from selection`
+                        : `Add ${book.bookTitle} to selection`
+                    }
+                    className={selectButtonClass}
+                  >
+                    <Star
+                      className="w-5 h-5"
+                      fill={starred ? "currentColor" : "none"}
+                      strokeWidth={2}
+                    />
+                    {starred ? "Selected" : "Select"}
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -519,7 +474,8 @@ export default function SubJudgeDashboard({
               value={reviewText}
               onChange={(e) => handleReviewChange(book.id, e.target.value)}
               onBlur={() => handleReviewBlur(book.id)}
-              className={textareaClassName}
+              disabled={submitted}
+              className={`${textareaClassName} disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed`}
             />
             <p className="mt-3 text-sm text-slate-600">
               Reference:{" "}
@@ -544,33 +500,87 @@ export default function SubJudgeDashboard({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Filter Dashboard
-          </h1>
-          <p className="text-base text-slate-600 mt-1">
-            {data.judgeName} · {data.judgeEmail}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-3">
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
           <button
             type="button"
             onClick={onSignOut}
-            className="text-sm text-slate-600 underline hover:text-slate-600"
+            className="-translate-y-[2px] text-base text-slate-600 font-bold underline hover:no-underline hover:text-slate-600"
           >
             Sign out
           </button>
+        </div>
+        <p className="text-base text-slate-600 mt-1">
+          {data.judgeName} · {data.judgeEmail}
+        </p>
+      </div>
+
+      {!submitted && (
+        <div>
           <button
             type="button"
-            disabled={!canSubmit}
-            onClick={() => setConfirmOpen(true)}
-            className="border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+            disabled={isPending}
+            aria-disabled={!selectionReady || undefined}
+            onClick={() => {
+              if (isPending) return;
+              if (!selectionReady) {
+                setIncompleteOpen(true);
+                return;
+              }
+              setConfirmOpen(true);
+            }}
+            className={
+              selectionReady
+                ? "border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:opacity-40 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+                : "border-2 border-slate-300 bg-slate-200 text-slate-600 cursor-pointer font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+            }
           >
             Submit selection
           </button>
         </div>
-      </div>
+      )}
+
+      {submitted && (
+        <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-3">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Print label and post
+          </h2>
+          <p className="text-base text-slate-600">
+            Click &ldquo;Print label&rdquo;, stick the label on the parcel, and
+            send all {shortlisted.length} books to the head judge. Include each
+            book&apos;s entry reference on the parcel.
+          </p>
+          {headJudgeShipping && shortlistParcelReference ? (
+            <ShippingAddressPanel
+              shipping={headJudgeShipping}
+              reference={shortlistParcelReference}
+              qrDataUrl={qrDataUrl}
+              showPrintButton={Boolean(qrDataUrl)}
+              printLabelId="print-label-head-judge"
+            />
+          ) : (
+            <p className="text-base text-slate-600">
+              {headJudgeShipping
+                ? "Selection reference is not available yet."
+                : "Head judge posting address is not available yet. Contact the organisers before posting."}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={markAsPosted}
+            disabled={isPending}
+            aria-pressed={posted}
+            className={
+              posted
+                ? "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border-2 border-slate-600 bg-slate-600 text-slate-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                : "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border-2 border-slate-300 text-slate-600 hover:border-[#23100A] hover:text-[#23100A] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            }
+          >
+            {posted ? "Posted" : "Mark as posted"}
+          </button>
+        </div>
+      )}
 
       <p className="text-sm text-slate-600">
         Selection {starredIds.length}/{shortlistTarget || booksPerSelection}
@@ -660,6 +670,111 @@ export default function SubJudgeDashboard({
           </>
         )}
       </div>
+
+      {incompleteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setIncompleteOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="incomplete-selection-title"
+          >
+            <h3
+              id="incomplete-selection-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              Selection incomplete
+            </h3>
+            <p className="text-base text-slate-600 leading-relaxed mb-5">
+              You need to select {booksPerSelection} books before you can
+              submit your selection
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => setIncompleteOpen(false)}
+                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {forwardedLockedOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setForwardedLockedOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forwarded-locked-title"
+          >
+            <h3
+              id="forwarded-locked-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              Button disabled
+            </h3>
+            <p className="text-base text-slate-600 leading-relaxed mb-5">
+              Now that your selection has been forwarded, the status of the books can&apos;t be changed.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => setForwardedLockedOpen(false)}
+                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {postedLockedOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPostedLockedOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="posted-locked-title"
+          >
+            <h3
+              id="posted-locked-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              Button disabled
+            </h3>
+            <p className="text-base text-slate-600 leading-relaxed mb-5">
+              Now that the selection has been posted, the status of the
+              selection can&apos;t be changed. (If you haven&apos;t actually
+              posted the books, please do so ASAP!)
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => setPostedLockedOpen(false)}
+                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmOpen && (
         <div

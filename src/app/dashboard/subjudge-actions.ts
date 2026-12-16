@@ -58,7 +58,8 @@ async function assertBookAssignedToJudge(
 
 function assertEditable(status: BookStatus) {
   if (
-    status === "SUB_SENT" ||
+    status === "SUB_FORWARDED" ||
+    status === "SUB_POSTED" ||
     status === "MAIN_RECEIVED" ||
     status === "MAIN_REJECTED" ||
     status === "PRIZEWINNER"
@@ -85,10 +86,10 @@ export async function saveSubJudgeReview(bookId: string, feedback: string) {
     create: {
       bookId,
       judgeId: userId,
-      feedback: trimmed || null,
+      subReview: trimmed || null,
     },
     update: {
-      feedback: trimmed || null,
+      subReview: trimmed || null,
     },
   });
 
@@ -167,7 +168,7 @@ export async function setSubJudgePassed(bookId: string, passed: boolean) {
         create: {
           bookId,
           judgeId: userId,
-          feedback: existing?.feedback ?? null,
+          subReview: existing?.subReview ?? null,
           judgedAt: new Date(),
           selected: false,
         },
@@ -190,7 +191,7 @@ export async function setSubJudgePassed(bookId: string, passed: boolean) {
         create: {
           bookId,
           judgeId: userId,
-          feedback: existing?.feedback ?? null,
+          subReview: existing?.subReview ?? null,
           judgedAt: null,
           selected: false,
         },
@@ -205,7 +206,7 @@ export async function setSubJudgePassed(bookId: string, passed: boolean) {
   revalidatePath("/dashboard");
 }
 
-export async function setSubJudgeShortlisted(
+export async function setSubJudgeSelected(
   bookId: string,
   shortlisted: boolean
 ) {
@@ -248,7 +249,7 @@ export async function setSubJudgeShortlisted(
         create: {
           bookId,
           judgeId: userId,
-          feedback: existing?.feedback ?? null,
+          subReview: existing?.subReview ?? null,
           judgedAt: null,
           selected: true,
         },
@@ -271,7 +272,7 @@ export async function setSubJudgeShortlisted(
         create: {
           bookId,
           judgeId: userId,
-          feedback: existing?.feedback ?? null,
+          subReview: existing?.subReview ?? null,
           judgedAt: null,
           selected: false,
         },
@@ -286,7 +287,7 @@ export async function setSubJudgeShortlisted(
   revalidatePath("/dashboard");
 }
 
-export async function submitSubJudgeShortlist() {
+export async function submitJudgeSelection() {
   const { userId, judgeProfileId } = await requireSubJudge();
 
   const assignedBooks = await prisma.book.findMany({
@@ -299,14 +300,20 @@ export async function submitSubJudgeShortlist() {
       judgements: {
         where: { judgeId: userId },
         select: {
-          feedback: true,
+          subReview: true,
+          judgedAt: true,
         },
         take: 1,
       },
     },
   });
 
-  if (assignedBooks.some((book) => book.status === "SUB_SENT")) {
+  if (
+    assignedBooks.some(
+      (book) =>
+        book.status === "SUB_FORWARDED" || book.status === "SUB_POSTED"
+    )
+  ) {
     throw new Error("Your shortlist has already been submitted.");
   }
 
@@ -329,21 +336,110 @@ export async function submitSubJudgeShortlist() {
   }
 
   const selectedIds = selected.map((book) => book.id);
+  const selectedIdSet = new Set(selectedIds);
+  const rejectIds = assignedBooks
+    .filter(
+      (book) =>
+        book.status === "SUBMITTED" || book.status === "SUB_RECEIVED"
+    )
+    .map((book) => book.id);
+
+  await prisma.$transaction(async (tx) => {
+    const selection = await tx.selection.create({
+      data: {
+        judgeId: judgeProfileId,
+        status: "FORWARDED",
+        reference: buildSelectionReference(userId),
+      },
+    });
+
+    await tx.book.updateMany({
+      where: { id: { in: selectedIds } },
+      data: { status: "SUB_FORWARDED" },
+    });
+
+    if (rejectIds.length > 0) {
+      await tx.book.updateMany({
+        where: { id: { in: rejectIds } },
+        data: { status: "SUB_REJECTED" },
+      });
+    }
+
+    const judgedAt = new Date();
+    await Promise.all(
+      assignedBooks.map((book) => {
+        const isSelected = selectedIdSet.has(book.id);
+        const existing = book.judgements[0];
+        const existingSubReview = existing?.subReview ?? null;
+        const alreadyJudged = Boolean(existing?.judgedAt);
+
+        return tx.judgement.upsert({
+          where: {
+            bookId_judgeId: { bookId: book.id, judgeId: userId },
+          },
+          create: {
+            bookId: book.id,
+            judgeId: userId,
+            selectionId: isSelected ? selection.id : null,
+            subReview: existingSubReview,
+            selected: isSelected,
+            judgedAt,
+          },
+          update: {
+            selectionId: isSelected ? selection.id : null,
+            selected: isSelected,
+            ...(alreadyJudged ? {} : { judgedAt }),
+          },
+        });
+      })
+    );
+  });
+
+  revalidatePath("/dashboard");
+}
+
+function buildSelectionReference(userId: string): string {
+  return (
+    `SJ-${new Date().getUTCFullYear()}-` +
+    userId.replace(/-/g, "").slice(0, 8).toUpperCase()
+  );
+}
+
+export async function markSubJudgeShortlistPosted() {
+  const { judgeProfileId } = await requireSubJudge();
+
+  const forwarded = await prisma.book.findMany({
+    where: {
+      status: "SUB_FORWARDED",
+      submission: { assignedJudgeId: judgeProfileId },
+    },
+    select: { id: true },
+  });
+
+  if (forwarded.length === 0) {
+    const alreadyPosted = await prisma.book.count({
+      where: {
+        status: "SUB_POSTED",
+        submission: { assignedJudgeId: judgeProfileId },
+      },
+    });
+    if (alreadyPosted > 0) {
+      return;
+    }
+    throw new Error("Submit your selection before marking books as posted.");
+  }
 
   await prisma.$transaction([
     prisma.book.updateMany({
-      where: { id: { in: selectedIds } },
-      data: { status: "SUB_SENT" },
+      where: { id: { in: forwarded.map((book) => book.id) } },
+      data: { status: "SUB_POSTED" },
     }),
-    prisma.judgement.updateMany({
+    prisma.selection.updateMany({
       where: {
-        judgeId: userId,
-        bookId: { in: selectedIds },
+        judgeId: judgeProfileId,
+        status: "FORWARDED",
       },
-      data: {
-        selected: true,
-        judgedAt: new Date(),
-      },
+      data: { status: "POSTED" },
     }),
   ]);
 

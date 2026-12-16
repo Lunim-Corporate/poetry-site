@@ -157,9 +157,9 @@ export type BookPipelineInput = {
   status: BookStatus;
   /** ISO string or Date — submission createdAt. */
   submittedAt: Date | string;
-  /** Linked prize name when prizeId is set. */
+  /** Linked prize name when a judgement prizeId is set. */
   prizeName?: string | null;
-  /** True when books.prizeId is populated. */
+  /** True when a judgement for this book has prizeId populated. */
   hasPrize: boolean;
   now?: Date;
 };
@@ -192,7 +192,8 @@ export function bookStatusToPipeline({
       return { stage: "book_received" };
 
     case "SUB_SELECTED":
-    case "SUB_SENT":
+    case "SUB_POSTED":
+    case "SUB_FORWARDED":
     case "MAIN_RECEIVED":
       return { stage: "in_judging" };
 

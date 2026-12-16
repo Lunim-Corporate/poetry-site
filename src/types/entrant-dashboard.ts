@@ -13,7 +13,6 @@ export type EntrantDashboardBook = {
   reference: string;
   title: string;
   status: BookStatus;
-  qrCodeUrl: string | null;
   prize: {
     id: string;
     name: string;

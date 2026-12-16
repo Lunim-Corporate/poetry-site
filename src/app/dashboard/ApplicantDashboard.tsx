@@ -265,13 +265,8 @@ function SubmissionSection({
       year: "numeric",
     }
   );
-  const primaryBook = submission.books[0];
   const entryReference = submission.reference;
-  const primaryQrDataUrl = primaryBook
-    ? primaryBook.qrCodeUrl?.startsWith("data:")
-      ? primaryBook.qrCodeUrl
-      : qrByBookId[submission.id]
-    : undefined;
+  const primaryQrDataUrl = qrByBookId[submission.id];
   const entryHeading =
     multipleEntries && entryReference
       ? `Entry ${entryReference}`
@@ -348,10 +343,7 @@ export default function ApplicantDashboard({
   const [qrByBookId, setQrByBookId] = useState<Record<string, string>>({});
 
   const qrSourceKey = data.submissions
-    .map(
-      (submission) =>
-        `${submission.id}:${submission.reference}:${submission.books[0]?.qrCodeUrl ?? ""}`
-    )
+    .map((submission) => `${submission.id}:${submission.reference}`)
     .join("|");
 
   useEffect(() => {
@@ -362,8 +354,6 @@ export default function ApplicantDashboard({
       const next: Record<string, string> = {};
 
       for (const submission of data.submissions) {
-        const primaryBook = submission.books[0];
-        if (primaryBook?.qrCodeUrl?.startsWith("data:")) continue;
         next[submission.id] = await QRCode.toDataURL(submission.reference, {
           width: 224,
           margin: 1,
@@ -379,7 +369,7 @@ export default function ApplicantDashboard({
     return () => {
       cancelled = true;
     };
-    // qrSourceKey encodes submission ids/references/qr urls for this render.
+    // qrSourceKey encodes submission ids/references for this render.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable fingerprint of submissions
   }, [qrSourceKey]);
 

@@ -8,7 +8,8 @@ import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 
 const FINAL_SUBMITTED_STATUSES: BookStatus[] = [
-  "SUB_SENT",
+  "SUB_FORWARDED",
+  "SUB_POSTED",
   "MAIN_RECEIVED",
   "MAIN_REJECTED",
   "PRIZEWINNER",
@@ -34,7 +35,7 @@ export async function getSubJudgeDashboardData(
     return null;
   }
 
-  const [assignedBooks, headJudge] = await Promise.all([
+  const [assignedBooks, headJudge, latestSelection] = await Promise.all([
     prisma.book.findMany({
       where: {
         submission: {
@@ -63,7 +64,7 @@ export async function getSubJudgeDashboardData(
         judgements: {
           where: { judgeId: userId },
           select: {
-            feedback: true,
+            subReview: true,
           },
           take: 1,
         },
@@ -83,6 +84,11 @@ export async function getSubJudgeDashboardData(
       },
       orderBy: { createdAt: "asc" },
     }),
+    prisma.selection.findFirst({
+      where: { judgeId: user.judgeProfile.id },
+      select: { reference: true },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
 
   const books = assignedBooks.map((book) => {
@@ -93,7 +99,8 @@ export async function getSubJudgeDashboardData(
     const passed = book.status === "SUB_REJECTED";
     const shortlisted =
       book.status === "SUB_SELECTED" ||
-      book.status === "SUB_SENT" ||
+      book.status === "SUB_FORWARDED" ||
+      book.status === "SUB_POSTED" ||
       book.status === "MAIN_RECEIVED" ||
       book.status === "PRIZEWINNER";
 
@@ -107,7 +114,7 @@ export async function getSubJudgeDashboardData(
       booksFromApplicant: siblingIds.length,
       bookIndexFromApplicant: Math.max(bookIndexFromApplicant, 1),
       status: book.status,
-      feedback: judgement?.feedback?.trim() ?? "",
+      subReview: judgement?.subReview?.trim() ?? "",
       received,
       passed,
       shortlisted,
@@ -125,10 +132,6 @@ export async function getSubJudgeDashboardData(
       )
     : null;
 
-  const shortlistParcelReference =
-    `SJ-${new Date().getUTCFullYear()}-` +
-    user.id.replace(/-/g, "").slice(0, 8).toUpperCase();
-
   return {
     judgeName: user.name,
     judgeEmail: user.email,
@@ -136,6 +139,6 @@ export async function getSubJudgeDashboardData(
     booksPerSelection: getBooksPerSelection(),
     submitted,
     headJudgeShipping,
-    shortlistParcelReference,
+    shortlistParcelReference: latestSelection?.reference ?? null,
   };
 }

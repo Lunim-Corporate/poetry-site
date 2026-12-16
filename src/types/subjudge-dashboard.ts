@@ -15,7 +15,7 @@ export type SubJudgeDashboardBook = {
   booksFromApplicant: number;
   bookIndexFromApplicant: number;
   status: BookStatus;
-  feedback: string;
+  subReview: string;
   /** Book has been marked received (status beyond SUBMITTED). */
   received: boolean;
   /** Pass selected — status SUB_REJECTED. */
@@ -33,5 +33,6 @@ export type SubJudgeDashboardData = {
   /** True once the shortlist has been submitted to the head judge. */
   submitted: boolean;
   headJudgeShipping: ShippingAddress | null;
-  shortlistParcelReference: string;
+  /** From Selection.reference once a selection has been submitted. */
+  shortlistParcelReference: string | null;
 };

@@ -81,8 +81,7 @@ export default async function DashboardPage() {
             reference: book.reference,
             title: book.title,
             status: book.status,
-            qrCodeUrl: book.qrCodeUrl,
-            prize: book.prize,
+            prize: book.judgements[0]?.prize ?? null,
           })),
         };
       }),

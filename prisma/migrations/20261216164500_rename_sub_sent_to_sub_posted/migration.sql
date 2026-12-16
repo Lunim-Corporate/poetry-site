@@ -1,0 +1,3 @@
+-- Rename unused SUB_SENT → SUB_POSTED.
+
+ALTER TYPE "BookStatus" RENAME VALUE 'SUB_SENT' TO 'SUB_POSTED';

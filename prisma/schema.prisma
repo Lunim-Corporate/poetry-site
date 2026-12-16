@@ -22,7 +22,8 @@ enum BookStatus {
   SUBMITTED
   SUB_RECEIVED
   SUB_SELECTED
-  SUB_SENT
+  SUB_POSTED
+  SUB_FORWARDED
   SUB_REJECTED
   MAIN_RECEIVED
   MAIN_REJECTED
@@ -40,6 +41,11 @@ enum FulfillmentStatus {
   PENDING
   PROCESSING
   COMPLETED
+}
+
+enum SelectionStatus {
+  FORWARDED
+  POSTED
 }
 
 // -------------------------------------
@@ -160,6 +166,7 @@ model JudgeProfile {
 
   user                User         @relation(fields: [userId], references: [id])
   assignedSubmissions Submission[]
+  selections          Selection[]
 
   @@map("judge_profiles")
 }
@@ -219,24 +226,38 @@ model Submission {
 model Book {
   id            String     @id @default(uuid()) @db.Uuid
   submissionId  String     @map("submission_id") @db.Uuid
-  prizeId       String?    @map("prize_id") @db.Uuid
   /// Book number within the submission (1, 2, …).
   reference     String     @db.VarChar(10)
   title         String     @db.VarChar(255)
-  coverImageUrl String?    @map("cover_image_url") @db.Text
   status        BookStatus @default(SUBMITTED)
-  qrCodeUrl     String?    @map("qr_code_url") @db.Text
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
   submission Submission  @relation(fields: [submissionId], references: [id])
-  prize      Prize?      @relation(fields: [prizeId], references: [id])
   judgements Judgement[]
 
   @@unique([submissionId, reference])
   @@index([submissionId])
-  @@index([prizeId])
   @@map("books")
+}
+
+// -------------------------------------
+// SELECTION (sub-judge shortlist parcel)
+// -------------------------------------
+
+model Selection {
+  id        String          @id @default(uuid()) @db.Uuid
+  judgeId   String          @map("judge_id") @db.Uuid
+  status    SelectionStatus @default(FORWARDED)
+  reference String          @db.VarChar(50)
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  judge      JudgeProfile @relation(fields: [judgeId], references: [id], onDelete: Restrict)
+  judgements Judgement[]
+
+  @@index([judgeId])
+  @@map("selections")
 }
 
 // -------------------------------------
@@ -244,20 +265,27 @@ model Book {
 // -------------------------------------
 
 model Judgement {
-  id        String    @id @default(uuid()) @db.Uuid
-  bookId    String    @map("book_id") @db.Uuid
-  judgeId   String    @map("judge_id") @db.Uuid
-  feedback  String?   @db.Text
-  selected  Boolean?
-  judgedAt  DateTime? @map("judged_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id          String    @id @default(uuid()) @db.Uuid
+  bookId      String    @map("book_id") @db.Uuid
+  judgeId     String    @map("judge_id") @db.Uuid
+  selectionId String?   @map("selection_id") @db.Uuid
+  prizeId     String?   @map("prize_id") @db.Uuid
+  subReview   String?   @map("sub_review") @db.Text
+  mainReview  String?   @map("main_review") @db.Text
+  selected    Boolean?
+  judgedAt    DateTime? @map("judged_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
-  book  Book @relation(fields: [bookId], references: [id])
-  judge User @relation(fields: [judgeId], references: [id])
+  book      Book       @relation(fields: [bookId], references: [id])
+  judge     User       @relation(fields: [judgeId], references: [id])
+  selection Selection? @relation(fields: [selectionId], references: [id], onDelete: SetNull)
+  prize     Prize?     @relation(fields: [prizeId], references: [id])
 
   @@unique([bookId, judgeId])
   @@index([judgeId])
+  @@index([selectionId])
+  @@index([prizeId])
   @@map("judgements")
 }
 
@@ -273,7 +301,7 @@ model Prize {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  books Book[]
+  judgements Judgement[]
 
   @@map("prizes")
 }
