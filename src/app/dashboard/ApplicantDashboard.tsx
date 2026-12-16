@@ -32,7 +32,7 @@ type ApplicantDashboardProps = {
 
 const STAGE_ICONS: Record<PipelineStage, LucideIcon> = {
   entered: Inbox,
-  book_posted: PackageCheck,
+  book_received: PackageCheck,
   in_judging: BookOpenCheck,
   final_result: Trophy,
 };
@@ -181,12 +181,32 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
   );
 }
 
-function BookCard({ book }: { book: EntrantDashboardBook }) {
-  const { stage, outcome } = bookStatusToPipeline(
-    book.status,
-    book.prize?.name
-  );
+function BookCard({
+  book,
+  submittedAt,
+}: {
+  book: EntrantDashboardBook;
+  submittedAt: string;
+}) {
+  const { stage, outcome, prizeLabel } = bookStatusToPipeline({
+    status: book.status,
+    submittedAt,
+    prizeName: book.prize?.name,
+    hasPrize: Boolean(book.prize?.id),
+  });
   const showResult = stage === "final_result" && outcome;
+  const resultHeading =
+    outcome === "not_selected"
+      ? formatOutcome(outcome)
+      : prizeLabel || (outcome ? formatOutcome(outcome) : "");
+  const resultMessage =
+    outcome === "not_selected"
+      ? formatOutcomeMessage(outcome)
+      : prizeLabel
+        ? `Congratulations — your book won ${prizeLabel}!`
+        : outcome
+          ? formatOutcomeMessage(outcome)
+          : "";
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
@@ -213,7 +233,7 @@ function BookCard({ book }: { book: EntrantDashboardBook }) {
                 : "text-sm font-semibold text-emerald-900 mb-0.5"
             }
           >
-            {formatOutcome(outcome)}
+            {resultHeading}
           </p>
           <p
             className={
@@ -222,7 +242,7 @@ function BookCard({ book }: { book: EntrantDashboardBook }) {
                 : "text-base text-emerald-900 leading-relaxed"
             }
           >
-            {formatOutcomeMessage(outcome)}
+            {resultMessage}
           </p>
         </div>
       )}
@@ -311,7 +331,11 @@ function SubmissionSection({
 
         <div className="space-y-4">
           {submission.books.map((book) => (
-            <BookCard key={book.id} book={book} />
+            <BookCard
+              key={book.id}
+              book={book}
+              submittedAt={submission.createdAt}
+            />
           ))}
         </div>
       </div>

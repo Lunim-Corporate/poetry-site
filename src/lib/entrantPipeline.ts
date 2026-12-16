@@ -2,7 +2,7 @@ import type { BookStatus } from "@prisma/client";
 
 export type PipelineStage =
   | "entered"
-  | "book_posted"
+  | "book_received"
   | "in_judging"
   | "final_result";
 
@@ -17,13 +17,52 @@ export type FinalResultOutcome =
 
 export const PIPELINE_STAGES: { id: PipelineStage; label: string }[] = [
   { id: "entered", label: "Entered" },
-  { id: "book_posted", label: "Book posted" },
+  { id: "book_received", label: "Book received" },
   { id: "in_judging", label: "In judging" },
   { id: "final_result", label: "Final result" },
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_BOOK_RECEIVED_TO_JUDGING_DAYS = 14;
+
+/**
+ * Days after submission before SUB_RECEIVED advances to "In judging".
+ * Reads BOOK_RECEIVED_TO_JUDGING_DAYS (positive integer); defaults to 14.
+ */
+export function getBookReceivedToJudgingDays(): number {
+  const raw = process.env.BOOK_RECEIVED_TO_JUDGING_DAYS?.trim();
+  if (!raw) {
+    return DEFAULT_BOOK_RECEIVED_TO_JUDGING_DAYS;
+  }
+
+  const days = Number(raw);
+  if (!Number.isSafeInteger(days) || days < 0) {
+    throw new Error(
+      "BOOK_RECEIVED_TO_JUDGING_DAYS must be a non-negative integer."
+    );
+  }
+
+  return days;
+}
+
 export function stageIndex(stage: PipelineStage): number {
   return PIPELINE_STAGES.findIndex((s) => s.id === stage);
+}
+
+/** Whether the configured delay has elapsed since the submission date. */
+export function hasReachedBookReceivedToJudgingDelay(
+  submittedAt: Date | string,
+  now: Date = new Date(),
+  delayDays: number = getBookReceivedToJudgingDays()
+): boolean {
+  const submitted =
+    typeof submittedAt === "string" ? new Date(submittedAt) : submittedAt;
+
+  if (Number.isNaN(submitted.getTime())) {
+    return false;
+  }
+
+  return now.getTime() - submitted.getTime() >= delayDays * DAY_MS;
 }
 
 /** Short label for tables / badges. */
@@ -114,34 +153,69 @@ function prizeNameToOutcome(
   return null;
 }
 
+export type BookPipelineInput = {
+  status: BookStatus;
+  /** ISO string or Date — submission createdAt. */
+  submittedAt: Date | string;
+  /** Linked prize name when prizeId is set. */
+  prizeName?: string | null;
+  /** True when books.prizeId is populated. */
+  hasPrize: boolean;
+  now?: Date;
+};
+
+export type BookPipelineResult = {
+  stage: PipelineStage;
+  outcome?: FinalResultOutcome;
+  /** Display name for the awarded prize when status is PRIZEWINNER. */
+  prizeLabel?: string;
+};
+
 /**
- * Map a real book status (+ optional prize) onto the applicant pipeline.
+ * Map a real book status (+ submission age + prize) onto the applicant pipeline.
  */
-export function bookStatusToPipeline(
-  status: BookStatus,
-  prizeName?: string | null
-): { stage: PipelineStage; outcome?: FinalResultOutcome } {
-  const prizeOutcome = prizeNameToOutcome(prizeName);
-
-  if (prizeOutcome) {
-    return { stage: "final_result", outcome: prizeOutcome };
-  }
-
+export function bookStatusToPipeline({
+  status,
+  submittedAt,
+  prizeName,
+  hasPrize,
+  now = new Date(),
+}: BookPipelineInput): BookPipelineResult {
   switch (status) {
     case "SUBMITTED":
       return { stage: "entered" };
+
     case "SUB_RECEIVED":
-      return { stage: "book_posted" };
+      if (hasReachedBookReceivedToJudgingDelay(submittedAt, now)) {
+        return { stage: "in_judging" };
+      }
+      return { stage: "book_received" };
+
     case "SUB_SELECTED":
     case "SUB_SENT":
     case "MAIN_RECEIVED":
       return { stage: "in_judging" };
+
     case "SUB_REJECTED":
     case "MAIN_REJECTED":
       return { stage: "final_result", outcome: "not_selected" };
-    case "PRIZEWINNER":
-      // Prefer the linked prize name (handled above); fall back if unset.
-      return { stage: "final_result", outcome: "first_prize" };
+
+    case "PRIZEWINNER": {
+      // Final result only when both status and prize relation are set.
+      if (!hasPrize || !prizeName?.trim()) {
+        return { stage: "in_judging" };
+      }
+
+      const label = prizeName.trim();
+      const prizeOutcome = prizeNameToOutcome(label);
+
+      return {
+        stage: "final_result",
+        outcome: prizeOutcome ?? "first_prize",
+        prizeLabel: label,
+      };
+    }
+
     default:
       return { stage: "entered" };
   }
