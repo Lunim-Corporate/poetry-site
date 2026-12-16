@@ -186,25 +186,57 @@ export async function POST(request: NextRequest) {
     }
 
 
-  // 5. Generate guest access credentials when required
-  const guestAccess = authenticatedUserId
-  ? null
-  : createGuestCheckoutAccess();
+    // 5. Create or reuse a PENDING checkout for this wizard entry token.
+    // Going back from step 3 → 2 and forward again must not 409 on the same token.
+    const existingCheckout = await prisma.pendingCheckout.findUnique({
+      where: { entryToken: token },
+    });
 
-  // Create the pending checkout
-  const checkout = await prisma.pendingCheckout.create({
-    data: {
-      userId: user.id,
-      competitionId: competition.id,
-      entryToken: token,
-      bookTitles,
-      expectedAmountPence: amountPence,
-      currency: "gbp",
-      status: "PENDING",
-      guestAccessTokenHash: guestAccess?.tokenHash ?? null,
-      guestAccessExpiresAt: guestAccess?.expiresAt ?? null,
-    },
-  });
+    if (
+      existingCheckout &&
+      (existingCheckout.status !== "PENDING" ||
+        existingCheckout.userId !== user.id)
+    ) {
+      return NextResponse.json(
+        { error: "This checkout reference is already in use." },
+        { status: 409 },
+      );
+    }
+
+    const guestAccess =
+      authenticatedUserId || existingCheckout?.guestAccessTokenHash
+        ? null
+        : createGuestCheckoutAccess();
+
+    const checkout = existingCheckout
+      ? await prisma.pendingCheckout.update({
+          where: { id: existingCheckout.id },
+          data: {
+            competitionId: competition.id,
+            bookTitles,
+            expectedAmountPence: amountPence,
+            currency: "gbp",
+            ...(guestAccess
+              ? {
+                  guestAccessTokenHash: guestAccess.tokenHash,
+                  guestAccessExpiresAt: guestAccess.expiresAt,
+                }
+              : {}),
+          },
+        })
+      : await prisma.pendingCheckout.create({
+          data: {
+            userId: user.id,
+            competitionId: competition.id,
+            entryToken: token,
+            bookTitles,
+            expectedAmountPence: amountPence,
+            currency: "gbp",
+            status: "PENDING",
+            guestAccessTokenHash: guestAccess?.tokenHash ?? null,
+            guestAccessExpiresAt: guestAccess?.expiresAt ?? null,
+          },
+        });
 
     // 6. Create or reuse Stripe customer
     const stripe = getStripe();
@@ -270,30 +302,63 @@ export async function POST(request: NextRequest) {
       metadata.book_titles_json = titlesJson;
     }
 
-    // 8. Create the Stripe PaymentIntent
-    const intent = await stripe.paymentIntents.create(
-      {
-        amount: amountPence,
-        currency: "gbp",
-        receipt_email: normalizedEmail,
-        ...(customerId ? { customer: customerId } : {}),
-        automatic_payment_methods: {
-          enabled: true,
-        },
-        metadata,
-      },
-      {
-        idempotencyKey: `maya-checkout-${checkout.id}`,
-      },
-    );
+    // 8. Create or update the Stripe PaymentIntent
+    const reusablePiStatuses = new Set([
+      "requires_payment_method",
+      "requires_confirmation",
+      "requires_action",
+    ]);
 
-    // 9. Link Stripe payment to PostgreSQL checkout
-    await prisma.pendingCheckout.update({
-      where: { id: checkout.id },
-      data: {
-        stripePaymentIntentId: intent.id,
-      },
-    });
+    let intent: Stripe.PaymentIntent | null = null;
+
+    if (checkout.stripePaymentIntentId) {
+      try {
+        const existingIntent = await stripe.paymentIntents.retrieve(
+          checkout.stripePaymentIntentId
+        );
+
+        if (reusablePiStatuses.has(existingIntent.status)) {
+          intent = await stripe.paymentIntents.update(existingIntent.id, {
+            amount: amountPence,
+            currency: "gbp",
+            receipt_email: normalizedEmail,
+            metadata,
+            ...(customerId ? { customer: customerId } : {}),
+          });
+        }
+      } catch (piErr) {
+        console.warn(
+          "Could not reuse existing PaymentIntent; creating a new one.",
+          piErr
+        );
+      }
+    }
+
+    if (!intent) {
+      intent = await stripe.paymentIntents.create(
+        {
+          amount: amountPence,
+          currency: "gbp",
+          receipt_email: normalizedEmail,
+          ...(customerId ? { customer: customerId } : {}),
+          automatic_payment_methods: {
+            enabled: true,
+          },
+          metadata,
+        },
+        {
+          idempotencyKey: `maya-checkout-${checkout.id}-${amountPence}`,
+        },
+      );
+
+      // 9. Link Stripe payment to PostgreSQL checkout
+      await prisma.pendingCheckout.update({
+        where: { id: checkout.id },
+        data: {
+          stripePaymentIntentId: intent.id,
+        },
+      });
+    }
 
     // 10. Preserve existing Google Sheets integration
     const sheetPayload = {
