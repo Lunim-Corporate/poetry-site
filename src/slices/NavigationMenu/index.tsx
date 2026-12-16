@@ -20,12 +20,15 @@ type PastWinnersNavYear = {
 
 type NavigationMenuProps = SliceComponentProps<NavigationMenuSliceData> & {
   showAccount?: boolean;
+  /** Signed-in users go to the dashboard; others to the account page. */
+  accountHref?: string;
   pastWinnersNavYears?: PastWinnersNavYear[];
 };
 
 export default function NavigationMenu({
   slice,
   showAccount = false,
+  accountHref = "/account",
   pastWinnersNavYears,
 }: NavigationMenuProps) {
   const pathname = usePathname();
@@ -285,9 +288,9 @@ export default function NavigationMenu({
             </Link>
             {showAccount && (
               <Link
-                href="/account"
+                href={accountHref}
                 className={`ml-1 px-3.5 py-1.5 text-base font-medium rounded-full border transition-colors ${
-                  isActive("/account")
+                  isActive(accountHref) || isActive("/account") || isActive("/dashboard")
                     ? "text-[#FFE169] border-[#FFE169]/70"
                     : "text-white border-white/35 hover:border-white/70 hover:bg-white/10"
                 }`}
@@ -415,10 +418,10 @@ export default function NavigationMenu({
                 </Link>
                 {showAccount && (
                   <Link
-                    href="/account"
+                    href={accountHref}
                     onClick={() => setMobileNavOpen(false)}
                     className={`mx-4 mt-1 px-4 py-3 font-medium rounded-lg border transition-colors ${
-                      isActive("/account")
+                      isActive(accountHref) || isActive("/account") || isActive("/dashboard")
                         ? "text-primary border-primary/40 bg-primary/5"
                         : "text-slate-600 border-slate-200 hover:text-primary hover:border-slate-300"
                     }`}

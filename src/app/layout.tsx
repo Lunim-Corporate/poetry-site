@@ -18,6 +18,7 @@ import {
 } from "@/utils/pastWinnersYearStatus";
 import "./globals.css";
 import BackToTopButton from "@/components/BackToTopButton";
+import { auth } from "@/auth";
 import { shouldShowAccountNav } from "@/lib/competition";
 
 const sourceSerifPro = localFont({
@@ -104,7 +105,11 @@ export default async function RootLayout({
     (s) => s.slice_type === "footer"
   ) as FooterSliceData | undefined;
 
-  const showAccount = await shouldShowAccountNav();
+  const [showAccount, session] = await Promise.all([
+    shouldShowAccountNav(),
+    auth(),
+  ]);
+  const accountHref = session?.user ? "/dashboard" : "/account";
 
   const yearDocs = await client.getAllByType("past_winners_year").catch(() => []);
   const pastWinnersNavYears = yearDocs
@@ -136,6 +141,7 @@ export default async function RootLayout({
             slices={navigationSlices}
             context={{}}
             showAccount={showAccount}
+            accountHref={accountHref}
             pastWinnersNavYears={pastWinnersNavYears}
           />
           <main>{children}</main>
