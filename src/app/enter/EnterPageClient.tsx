@@ -463,7 +463,7 @@ export default function EnterPageClient({
                         ? "bg-[#23100A] border-[#23100A] text-[#FFE169] cursor-default"
                         : isCompleted
                         ? "bg-slate-100 border-[#23100A] text-[#23100A] cursor-pointer hover:bg-slate-200"
-                        : "bg-white border-slate-500 text-slate-500 cursor-pointer hover:border-slate-300"
+                        : "bg-white border-slate-500 text-slate-700 cursor-pointer hover:border-slate-300"
                     }`}
                   >
                     {stepNum}
@@ -543,7 +543,7 @@ export default function EnterPageClient({
                   }
                 }}
                 disabled={!competitionClosed && !rulesConfirmed}
-                className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors"
+                className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors"
               >
                 {competitionClosed ? "Competition Closed" : "Continue to enter details"}
               </button>
@@ -586,7 +586,7 @@ export default function EnterPageClient({
                     className="w-full px-4 py-2.5 text-base border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                   />
                   {errors.name && (
-                    <p className="text-xs text-red-600 mt-1" role="alert">{errors.name}</p>
+                    <p className="text-sm text-red-600 mt-1" role="alert">{errors.name}</p>
                   )}
                 </div>
 
@@ -620,18 +620,18 @@ export default function EnterPageClient({
                     }}
                     className={`w-full px-4 py-2.5 text-base border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
                       authenticatedUser
-                        ? "bg-slate-100 text-slate-500 cursor-not-allowed"
+                        ? "bg-slate-100 text-slate-700 cursor-not-allowed"
                         : "bg-white"
                     }`}
                   />
 
                   {authenticatedUser && (
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-sm text-slate-700 mt-1">
                       You are signed in. Your entry will be associated with this email address.
                     </p>
                   )}
                   {errors.email && (
-                    <p className="text-xs text-red-600 mt-1" role="alert">{errors.email}</p>
+                    <p className="text-sm text-red-600 mt-1" role="alert">{errors.email}</p>
                   )}
                 </div>
 
@@ -672,7 +672,7 @@ export default function EnterPageClient({
                     />
                   </div>
                   {errors.phoneNumber && (
-                    <p className="text-xs text-red-600 mt-1" role="alert">{errors.phoneNumber}</p>
+                    <p className="text-sm text-red-600 mt-1" role="alert">{errors.phoneNumber}</p>
                   )}
                 </div>
 
@@ -703,7 +703,7 @@ export default function EnterPageClient({
                     ))}
                   </div>
                   {errors.bookCount && (
-                    <p className="text-xs text-red-600 mt-1" role="alert">{errors.bookCount}</p>
+                    <p className="text-sm text-red-600 mt-1" role="alert">{errors.bookCount}</p>
                   )}
                 </div>
 
@@ -733,7 +733,7 @@ export default function EnterPageClient({
                       </div>
                     ))}
                     {errors.bookTitles && (
-                      <p className="text-xs text-red-600 mt-1" role="alert">{errors.bookTitles}</p>
+                      <p className="text-sm text-red-600 mt-1" role="alert">{errors.bookTitles}</p>
                     )}
                   </div>
                 )}
@@ -769,7 +769,7 @@ export default function EnterPageClient({
                 <button
                   type="submit"
                   disabled={isFetchingIntent}
-                  className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-500 text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+                  className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-700 text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
                 >
                   {isFetchingIntent && (
                     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -813,7 +813,7 @@ export default function EnterPageClient({
                   }}
                 />
               ) : (
-                <div className="flex items-center justify-center py-8 text-slate-400 text-base gap-2">
+                <div className="flex items-center justify-center py-8 text-slate-700 text-base gap-2">
                   <span className="w-4 h-4 border-2 border-slate-300 border-t-slate-500 rounded-full animate-spin" />
                   Loading payment form...
                 </div>

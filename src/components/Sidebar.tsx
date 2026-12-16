@@ -142,7 +142,7 @@ export default function Sidebar({
                 className="w-full px-4 py-2.5 text-base border-2 border-[#999999] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors bg-white placeholder:font-sans"
               />
               {newsletterError && (
-                <p className="text-xs text-red-600 mt-1" role="alert">
+                <p className="text-sm text-red-600 mt-1" role="alert">
                   {newsletterError}
                 </p>
               )}
@@ -223,7 +223,7 @@ export default function Sidebar({
                 className="w-full px-4 py-2.5 text-base border-2 border-[#999999] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors bg-white placeholder:font-sans"
               />
               {contactErrors.name && (
-                <p className="text-xs text-red-600 mt-1" role="alert">
+                <p className="text-sm text-red-600 mt-1" role="alert">
                   {contactErrors.name}
                 </p>
               )}
@@ -251,7 +251,7 @@ export default function Sidebar({
                 className="w-full px-4 py-2.5 text-base border-2 border-[#999999] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors bg-white placeholder:font-sans"
               />
               {contactErrors.email && (
-                <p className="text-xs text-red-600 mt-1" role="alert">
+                <p className="text-sm text-red-600 mt-1" role="alert">
                   {contactErrors.email}
                 </p>
               )}
@@ -277,7 +277,7 @@ export default function Sidebar({
                 className="w-full px-4 py-2.5 text-base border-2 border-[#999999] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y bg-white"
               />
               {contactErrors.message && (
-                <p className="text-xs text-red-600 mt-1" role="alert">
+                <p className="text-sm text-red-600 mt-1" role="alert">
                   {contactErrors.message}
                 </p>
               )}
@@ -304,7 +304,7 @@ export default function Sidebar({
               </label>
             </div>
             {contactErrors._form && (
-              <p className="text-xs text-red-600 mb-2" role="alert">
+              <p className="text-sm text-red-600 mb-2" role="alert">
                 {contactErrors._form}
               </p>
             )}

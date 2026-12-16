@@ -26,7 +26,7 @@ export default function JudgeProfile({ slice }: SliceComponentProps<JudgeProfile
           </h2>
         )}
         {(slice.primary.title || slice.primary.location) && (
-          <p className="text-slate-500 mt-1">
+          <p className="text-slate-700 mt-1">
             {[slice.primary.title, slice.primary.location]
               .filter(Boolean)
               .join(" | ")}

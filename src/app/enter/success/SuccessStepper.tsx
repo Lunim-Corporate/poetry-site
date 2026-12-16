@@ -26,7 +26,7 @@ export default function SuccessStepper() {
             const isActive = stepNum === 4;
             return (
               <div key={index} className="flex flex-col items-center flex-1 relative z-10">
-                <p className="text-base text-slate-400 font-medium mb-1.5">
+                <p className="text-base text-slate-700 font-medium mb-1.5">
                   Step {stepNum}
                 </p>
                 {isActive ? (
@@ -43,12 +43,12 @@ export default function SuccessStepper() {
                   </button>
                 )}
                 <p className="text-center mt-1.5 leading-tight">
-                  <span className="hidden md:block text-base text-slate-500">
+                  <span className="hidden md:block text-base text-slate-700">
                     {step.label}
                     <br />
                     {step.sublabel}
                   </span>
-                  <span className="md:hidden text-base text-slate-500">
+                  <span className="md:hidden text-base text-slate-700">
                     {step.mobileLabel}
                   </span>
                 </p>

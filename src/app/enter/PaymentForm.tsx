@@ -177,7 +177,7 @@ function CheckoutForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {!isReady && (
-        <div className="flex items-center justify-center py-10 text-slate-400 text-base gap-2">
+        <div className="flex items-center justify-center py-10 text-slate-700 text-base gap-2">
           <span className="w-4 h-4 border-2 border-slate-300 border-t-slate-500 rounded-full animate-spin" />
           Loading payment form...
         </div>
@@ -208,7 +208,7 @@ function CheckoutForm({
           <button
             type="submit"
             disabled={isProcessing || !stripe || !elements}
-            className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="w-full border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-300 disabled:border-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-[#23100A] font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
           >
             {isProcessing && (
               <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

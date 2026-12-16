@@ -84,7 +84,7 @@ export default function CreateAccountForm({
       <h3 className="text-lg font-semibold text-slate-900 mb-1">
         Create your account
       </h3>
-      <p className="text-base text-slate-500 mb-4">
+      <p className="text-base text-slate-700 mb-4">
         Create a password to track your entry status, judge progress and results.
       </p>
 
@@ -115,9 +115,9 @@ export default function CreateAccountForm({
             required
             minLength={12}
             placeholder="Choose a password (minimum 12 characters)"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]"
           />
-          <p className="mt-1.5 text-sm text-slate-500">
+          <p className="mt-1.5 text-sm text-slate-700">
             Use at least 12 characters.
           </p>
         </div>
@@ -140,7 +140,7 @@ export default function CreateAccountForm({
       <div className="mt-4 text-center">
         <Link
           href="/"
-          className="text-sm text-slate-500 underline hover:text-slate-700"
+          className="text-sm text-slate-700 underline hover:text-slate-700"
         >
           Skip for now — I&apos;ll set this up later
         </Link>

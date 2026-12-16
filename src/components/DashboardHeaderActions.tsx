@@ -22,7 +22,7 @@ export default function DashboardHeaderActions({
       <button
         type="button"
         onClick={onSignOut}
-        className="text-sm text-slate-500 underline hover:text-slate-700"
+        className="text-sm text-slate-700 underline hover:text-slate-700"
       >
         Sign out
       </button>

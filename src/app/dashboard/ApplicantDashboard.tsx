@@ -60,10 +60,6 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
-        Status
-      </p>
-
       <div className="hidden md:block">
         <div className="relative flex items-start justify-between">
           {PIPELINE_STAGES.slice(0, -1).map((_, connectorIndex) => {
@@ -103,18 +99,18 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                       ? "bg-[#23100A] border-[#23100A] text-[#FFE169]"
                       : isCompleted
                         ? "bg-[#FFE169] border-[#23100A] text-[#23100A]"
-                        : "bg-white border-slate-300 text-slate-400"
+                        : "bg-white border-slate-300 text-slate-700"
                   }`}
                   aria-current={isCurrent ? "step" : undefined}
                 >
                   <StageCircleIcon stageId={pipelineStage.id} size="md" />
                 </span>
                 <p
-                  className={`text-center mt-1.5 leading-tight text-xs ${
+                  className={`text-center mt-1.5 leading-tight text-sm ${
                     isCurrent
                       ? "font-bold text-slate-900"
                       : isUpcoming
-                        ? "font-medium text-slate-400"
+                        ? "font-medium text-slate-700"
                         : "font-medium text-slate-700"
                   }`}
                 >
@@ -143,7 +139,7 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                       ? "bg-[#23100A] border-[#23100A] text-[#FFE169]"
                       : isCompleted
                         ? "bg-[#FFE169] border-[#23100A] text-[#23100A]"
-                        : "bg-white border-slate-300 text-slate-400"
+                        : "bg-white border-slate-300 text-slate-700"
                   }`}
                   aria-current={isCurrent ? "step" : undefined}
                 >
@@ -166,7 +162,7 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
                     isCurrent
                       ? "font-bold text-slate-900"
                       : isUpcoming
-                        ? "font-medium text-slate-400"
+                        ? "font-medium text-slate-700"
                         : "font-medium text-slate-700"
                   }`}
                 >
@@ -253,9 +249,11 @@ function BookCard({
 function SubmissionSection({
   submission,
   qrByBookId,
+  multipleEntries,
 }: {
   submission: EntrantDashboardSubmission;
   qrByBookId: Record<string, string>;
+  multipleEntries: boolean;
 }) {
   const bookCount = submission.books.length;
   const bookLabel = bookCount === 1 ? "book" : "books";
@@ -268,63 +266,63 @@ function SubmissionSection({
     }
   );
   const primaryBook = submission.books[0];
-  const primaryReference = primaryBook?.reference;
+  const entryReference = submission.reference;
   const primaryQrDataUrl = primaryBook
     ? primaryBook.qrCodeUrl?.startsWith("data:")
       ? primaryBook.qrCodeUrl
-      : qrByBookId[primaryBook.id]
+      : qrByBookId[submission.id]
     : undefined;
+  const entryHeading =
+    multipleEntries && entryReference
+      ? `Entry ${entryReference}`
+      : "Entry details";
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Submission details
-        </h2>
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
-          <div>
-            <dt className="text-slate-500">Competition</dt>
-            <dd className="font-medium text-slate-900">
-              {submission.competition.name}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Date submitted</dt>
-            <dd className="font-medium text-slate-900">{submittedLabel}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Books entered</dt>
-            <dd className="font-medium text-slate-900">
-              {bookCount} {bookLabel}
-            </dd>
-          </div>
-          {primaryReference && (
-            <div>
-              <dt className="text-slate-500">Entry reference</dt>
-              <dd className="font-extrabold text-slate-900 tracking-wide">
-                {primaryReference}
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        <div className="border-t border-slate-100 pt-4">
-          <PostingAddressSection
-            book={{ shipping: submission.shipping }}
-            reference={primaryReference}
-            qrDataUrl={primaryQrDataUrl}
-            showPrintButton
-            printLabelId={`print-label-${submission.id}`}
-            variant="embedded"
-            bookCount={bookCount}
-          />
+    <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
+      <h2 className="text-xl font-semibold text-slate-900">{entryHeading}</h2>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
+        <div>
+          <dt className="text-slate-700">Competition</dt>
+          <dd className="font-medium text-slate-900">
+            {submission.competition.name}
+          </dd>
         </div>
+        <div>
+          <dt className="text-slate-700">Date submitted</dt>
+          <dd className="font-medium text-slate-900">{submittedLabel}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-700">Books entered</dt>
+          <dd className="font-medium text-slate-900">
+            {bookCount} {bookLabel}
+          </dd>
+        </div>
+        {entryReference && (
+          <div>
+            <dt className="text-slate-700">Reference</dt>
+            <dd className="font-extrabold text-slate-900 tracking-wide">
+              {entryReference}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div className="border-t border-slate-100 pt-4 space-y-3">
+        <h3 className="text-lg font-semibold text-slate-900">Postage details</h3>
+        <PostingAddressSection
+          book={{ shipping: submission.shipping }}
+          reference={entryReference}
+          qrDataUrl={primaryQrDataUrl}
+          showPrintButton
+          printLabelId={`print-label-${submission.id}`}
+          variant="embedded"
+        />
       </div>
 
-      <div className="space-y-3">
+      <div className="border-t border-slate-100 pt-4 space-y-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Your Books</h2>
-          <p className="text-base text-slate-500 mt-0.5">
+          <h3 className="text-lg font-semibold text-slate-900">Your books</h3>
+          <p className="text-base text-slate-700 mt-0.5">
             Status and progress for each book in your entry.
           </p>
         </div>
@@ -350,26 +348,23 @@ export default function ApplicantDashboard({
   const [qrByBookId, setQrByBookId] = useState<Record<string, string>>({});
 
   const qrSourceKey = data.submissions
-    .flatMap((submission) =>
-      submission.books.map(
-        (book) => `${book.id}:${book.reference}:${book.qrCodeUrl ?? ""}`
-      )
+    .map(
+      (submission) =>
+        `${submission.id}:${submission.reference}:${submission.books[0]?.qrCodeUrl ?? ""}`
     )
     .join("|");
 
   useEffect(() => {
     let cancelled = false;
-    const books = data.submissions.flatMap(
-      (submission) => submission.books
-    );
 
     async function generateQrs() {
       const QRCode = (await import("qrcode")).default;
       const next: Record<string, string> = {};
 
-      for (const book of books) {
-        if (book.qrCodeUrl?.startsWith("data:")) continue;
-        next[book.id] = await QRCode.toDataURL(book.reference, {
+      for (const submission of data.submissions) {
+        const primaryBook = submission.books[0];
+        if (primaryBook?.qrCodeUrl?.startsWith("data:")) continue;
+        next[submission.id] = await QRCode.toDataURL(submission.reference, {
           width: 224,
           margin: 1,
           color: { dark: "#0f172a", light: "#ffffff" },
@@ -384,8 +379,8 @@ export default function ApplicantDashboard({
     return () => {
       cancelled = true;
     };
-    // qrSourceKey encodes book ids/references/qr urls for this render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable fingerprint of books
+    // qrSourceKey encodes submission ids/references/qr urls for this render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable fingerprint of submissions
   }, [qrSourceKey]);
 
   return (
@@ -396,27 +391,27 @@ export default function ApplicantDashboard({
           <button
             type="button"
             onClick={onSignOut}
-            className="-translate-y-[2px] text-base text-slate-500 font-bold underline hover:no-underline hover:text-slate-700"
+            className="-translate-y-[2px] text-base text-slate-700 font-bold underline hover:no-underline hover:text-slate-700"
           >
             Sign out
           </button>
         </div>
-        <p className="text-base text-slate-500 mt-1">
-          Track your {data.competitionName} entries.
+        <p className="text-base text-slate-700 mt-1">
+          Track your Maya Poetry Book Awards entries.
         </p>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 mb-4">
+        <h2 className="text-xl font-semibold text-slate-900 mb-4">
           Account details
         </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
           <div>
-            <dt className="text-slate-500">Name</dt>
+            <dt className="text-slate-700">Name</dt>
             <dd className="font-medium text-slate-900">{data.name}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Email</dt>
+            <dt className="text-slate-700">Email</dt>
             <dd className="font-medium text-slate-900 break-all">
               {data.email}
             </dd>
@@ -427,13 +422,13 @@ export default function ApplicantDashboard({
       {data.submissions.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
           <BookOpen
-            className="mx-auto mb-4 h-12 w-12 text-slate-400"
+            className="mx-auto mb-4 h-12 w-12 text-slate-700"
             strokeWidth={1.5}
           />
           <h2 className="text-xl font-semibold text-slate-900">
             No entries yet
           </h2>
-          <p className="mx-auto mt-3 max-w-md text-base text-slate-500">
+          <p className="mx-auto mt-3 max-w-md text-base text-slate-700">
             Once you complete a competition entry, your books and their
             progress will appear here.
           </p>
@@ -445,6 +440,7 @@ export default function ApplicantDashboard({
               key={submission.id}
               submission={submission}
               qrByBookId={qrByBookId}
+              multipleEntries={data.submissions.length > 1}
             />
           ))}
         </div>

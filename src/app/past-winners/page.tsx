@@ -66,7 +66,7 @@ export default async function PastWinnersPage() {
     <section className="min-h-[140px] bg-slate-50 border-b border-slate-200 flex items-center">
       <div className="w-full max-w-6xl mx-auto px-6 py-8">
         <div className="text-center">
-          <p className="text-xs font-semibold tracking-wider uppercase text-accent mb-2">Browse Our</p>
+          <p className="text-sm font-semibold tracking-wider uppercase text-accent mb-2">Browse Our</p>
           <h1 className="text-2xl md:text-3xl font-bold text-slate-900">Past Winners</h1>
         </div>
       </div>
@@ -211,11 +211,11 @@ export default async function PastWinnersPage() {
                                 </div>
                               )
                             ) : isFirst ? (
-                              <div className="w-full md:max-w-[280px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">
+                              <div className="w-full md:max-w-[280px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-700">
                                 TBD
                               </div>
                             ) : (
-                              <div className="w-full md:max-w-[140px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">
+                              <div className="w-full md:max-w-[140px] mb-2 md:mb-3 rounded-md bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-700">
                                 TBD
                               </div>
                             )}
@@ -235,13 +235,13 @@ export default async function PastWinnersPage() {
                                   </em>
                                 )}
                                 {winner.location && (
-                                  <span className="text-slate-500 block text-base">
+                                  <span className="text-slate-700 block text-base">
                                     {winner.location}
                                   </span>
                                 )}
                               </p>
                             ) : (
-                              <p className="text-base text-slate-400 text-left md:text-center w-full">
+                              <p className="text-base text-slate-700 text-left md:text-center w-full">
                                 Winner to be announced
                               </p>
                             )}

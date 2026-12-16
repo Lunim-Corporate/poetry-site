@@ -57,7 +57,7 @@ export default function JudgingEntriesTable({
 
   if (rows.length === 0) {
     return (
-      <p className="text-base text-slate-500 py-8 text-center border border-dashed border-slate-200 rounded-lg">
+      <p className="text-base text-slate-700 py-8 text-center border border-dashed border-slate-200 rounded-lg">
         {emptyMessage}
       </p>
     );

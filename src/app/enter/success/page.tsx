@@ -137,7 +137,7 @@
 //   }
 
 //   // Confirm that the webhook has processed the payment.
-//   const checkout = await prisma.pendingCheckout.findUnique({
+//   const checkout = await prisma.checkout.findUnique({
 //     where: {
 //       stripePaymentIntentId: intent.id,
 //     },
@@ -283,7 +283,7 @@
 //           <h2 className="text-lg font-semibold text-slate-900 mb-1">
 //             Print label and send your {bookLabel}
 //           </h2>
-//           <p className="text-base text-slate-500 mb-4">
+//           <p className="text-base text-slate-700 mb-4">
 //             Click the &ldquo;Print label&rdquo; button to print out the details shown
 //             below, then stick this on the parcel for the {bookLabel} you&apos;re
 //             sending. Or, if you prefer, copy the details by hand &mdash; make sure to
@@ -303,17 +303,17 @@
 //             />
 //           </div>
 
-//           <p className="text-xs text-slate-500 mt-4 leading-relaxed">
+//           <p className="text-sm text-slate-700 mt-4 leading-relaxed">
 //             The reference QR code and number are for the organiser&apos;s use only. If
 //             printing the label, please keep these elements visible. If manually copying
 //             the details, just be sure to write out the reference number.
 //           </p>
-//           <p className="text-xs text-slate-500 mt-3 leading-relaxed">
+//           <p className="text-sm text-slate-700 mt-3 leading-relaxed">
 //             It is your responsibility to ensure the correct postage is applied to your
 //             parcel and to pay for it. Incorrect postage could result in your package
 //             being returned to you and possibly in you missing the deadline.
 //           </p>
-//           <p className="text-xs text-slate-500 mt-3 leading-relaxed">
+//           <p className="text-sm text-slate-700 mt-3 leading-relaxed">
 //             If posting from overseas (outside the UK), it is exclusively your
 //             responsibility to fill out any customs forms and declarations that may be
 //             needed.
@@ -444,7 +444,7 @@ export default async function SuccessPage({
 let checkout;
 
 try {
-  checkout = await prisma.pendingCheckout.findUnique({
+  checkout = await prisma.checkout.findUnique({
     where: {
       stripePaymentIntentId: intentId,
     },
@@ -590,11 +590,8 @@ if (!authorised) {
 
   const bookLabel = bookCount === 1 ? "book" : "books";
 
-  // Book references are created by the Stripe webhook.
-  const bookReferences = books.map((book) => book.reference);
-
-  // Use the first book reference as the displayed entry reference.
-  const reference = bookReferences[0];
+  // Entry reference is created by the Stripe webhook on the submission.
+  const reference = checkout.submission.reference;
 
   // Retrieve shipping details for the judge assigned
   // to this submission.
@@ -718,7 +715,14 @@ if (!authorised) {
           </h2>
 
           {shipping ? (
-            <div className="mt-2 mb-5">
+            <div className="mt-2 mb-5 space-y-3">
+              <p className="text-base text-slate-700">
+                Click the &ldquo;Print label&rdquo; button to print out the
+                details shown below, then stick this on the parcel for the{" "}
+                {bookLabel} you&apos;re sending. Or, if you prefer, copy the
+                details by hand. Make sure to include the reference number -
+                this is your proof of payment.
+              </p>
               <PostingAddressSection
                 book={postingBookFromShipping(
                   shipping,
@@ -728,7 +732,6 @@ if (!authorised) {
                 reference={reference}
                 qrDataUrl={qrDataUrl ?? undefined}
                 showPrintButton
-                bookCount={bookCount}
               />
             </div>
           ) : (

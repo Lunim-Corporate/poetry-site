@@ -4,7 +4,7 @@ export default function NotFound() {
   return (
     <section className="py-16 md:py-24 font-sans">
       <div className="max-w-lg mx-auto px-6 text-center">
-        <p className="text-[8rem] md:text-[12rem] leading-none font-semibold tracking-tight text-slate-500 mb-2 select-none">
+        <p className="text-[8rem] md:text-[12rem] leading-none font-semibold tracking-tight text-slate-700 mb-2 select-none">
           404
         </p>
         <h1 className="text-3xl font-semibold text-slate-900 mb-3">

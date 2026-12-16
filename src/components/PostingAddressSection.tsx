@@ -21,8 +21,6 @@ export type PostingAddressSectionProps = {
   printLabelId?: string;
   /** Compact card chrome for dashboard lists. */
   variant?: "embedded" | "card";
-  /** Used to pluralise “book” in the posting instructions. Defaults to 1. */
-  bookCount?: number;
 };
 
 function StatusShell({
@@ -60,11 +58,9 @@ export default function PostingAddressSection({
   showPrintButton = true,
   printLabelId,
   variant = "embedded",
-  bookCount = 1,
 }: PostingAddressSectionProps) {
   const heading = book.bookTitle || undefined;
   const shipping = book.shipping;
-  const bookWord = bookCount === 1 ? "book" : "books";
 
   if (!shipping) {
     return (
@@ -78,12 +74,6 @@ export default function PostingAddressSection({
 
   return (
     <StatusShell variant={variant} title={heading}>
-      <p className="text-base text-slate-700">
-        Click the &ldquo;Print label&rdquo; button to print out the details
-        shown below, then stick this on the parcel for the {bookWord}{" "}
-        you&apos;re sending. Or, if you prefer, copy the details by hand.
-        Make sure to include the reference number - this is your proof of payment.
-      </p>
       <ShippingAddressPanel
         shipping={shipping}
         reference={reference}

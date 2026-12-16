@@ -133,7 +133,7 @@
 //     <section className="py-16 font-sans">
 //       <div className="max-w-2xl mx-auto px-6">
 //         <div className="bg-white border-2 border-dashed border-slate-400/60 rounded-lg p-6 md:p-8">
-//           <p className="text-sm font-medium text-slate-500 mb-2">
+//           <p className="text-sm font-medium text-slate-700 mb-2">
 //             Signed in as {session.email}
 //           </p>
 //           <h1 className="text-2xl font-bold text-slate-900 mb-3">
@@ -146,7 +146,7 @@
 //           <div className="flex flex-wrap items-start justify-between gap-4">
 //             <Link
 //               href="/"
-//               className="inline-flex items-center text-base text-slate-500 underline hover:text-slate-700"
+//               className="inline-flex items-center text-base text-slate-700 underline hover:text-slate-700"
 //             >
 //               Return to home page
 //             </Link>
@@ -171,7 +171,7 @@
 //             className="h-5 w-5 rounded-full border-2 border-[#23100A] border-t-transparent animate-spin"
 //             aria-hidden
 //           />
-//           <span className="text-base text-slate-500">Loading your dashboard…</span>
+//           <span className="text-base text-slate-700">Loading your dashboard…</span>
 //         </div>
 //         <div className="space-y-6">
 //           <div className="h-8 w-48 rounded-lg bg-slate-200/80 animate-pulse" />

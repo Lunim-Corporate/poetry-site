@@ -78,13 +78,13 @@ function placementSortRank(placement: HeadJudgePlacement): number {
 }
 
 const inputClassName =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
 
 const selectClassName =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed";
+  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] disabled:bg-slate-100 disabled:text-slate-700 disabled:cursor-not-allowed";
 
 const notesClassName =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] min-h-[88px] resize-y disabled:bg-slate-100 disabled:text-slate-500";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] min-h-[88px] resize-y disabled:bg-slate-100 disabled:text-slate-700";
 
 function entryToRow(entry: MockOrganiserEntry): JudgingTableRow {
   return {
@@ -381,7 +381,7 @@ export default function HeadJudgeDashboard({
               {entry.subJudgeName ?? "Unassigned"}
             </span>
           </p>
-          <p className="text-slate-500">
+          <p className="text-slate-700">
             Full head-judge controls appear once this book is advanced from a
             sub-judge shortlist.
           </p>
@@ -400,14 +400,14 @@ export default function HeadJudgeDashboard({
             <span
               className={
                 bookReceived
-                  ? "inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800"
-                  : "inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900"
+                  ? "inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-semibold text-emerald-800"
+                  : "inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-semibold text-amber-900"
               }
             >
               {bookReceived ? "Received" : "Awaiting book"}
             </span>
             {placement !== "none" && (
-              <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-700">
+              <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 text-sm font-semibold text-slate-700">
                 {placementLabel(placement)}
               </span>
             )}
@@ -421,7 +421,7 @@ export default function HeadJudgeDashboard({
           <div>
             <label
               htmlFor={`head-note-${entry.id}`}
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+              className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
             >
               Head judge&apos;s notes
             </label>
@@ -453,7 +453,7 @@ export default function HeadJudgeDashboard({
           <div>
             <label
               htmlFor={`placement-${entry.id}`}
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+              className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
             >
               Set placement
             </label>
@@ -473,7 +473,7 @@ export default function HeadJudgeDashboard({
               ))}
             </select>
             {placement !== "none" && (
-              <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+              <p className="mt-1.5 text-[11px] text-slate-700 leading-snug">
                 {isPrizePlacement(placement)
                   ? "Also counts toward Shortlist and Longlist."
                   : placement === "shortlist"
@@ -496,10 +496,10 @@ export default function HeadJudgeDashboard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Head judge dashboard</h1>
-          <p className="text-base text-slate-500 mt-1">
+          <p className="text-base text-slate-700 mt-1">
             {judgeName} · competition overview and final placements
           </p>
-          <p className="text-sm text-slate-400 mt-0.5">{judgeEmail}</p>
+          <p className="text-sm text-slate-700 mt-0.5">{judgeEmail}</p>
         </div>
         <DashboardHeaderActions
           role="head_judge"
@@ -521,7 +521,7 @@ export default function HeadJudgeDashboard({
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Sub-judge submissions</h2>
-          <p className="text-base text-slate-500 mt-0.5">
+          <p className="text-base text-slate-700 mt-0.5">
             {submittedCount} of {HEAD_JUDGE_TOTAL_SUB_JUDGES} sub-judges have submitted
           </p>
         </div>
@@ -551,7 +551,7 @@ export default function HeadJudgeDashboard({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">All entries</h2>
-            <p className="text-base text-slate-500 mt-0.5">
+            <p className="text-base text-slate-700 mt-0.5">
               {allEntries.length} books across the competition
             </p>
             <p className="text-base font-medium text-slate-800 mt-1.5" role="status">
@@ -567,7 +567,7 @@ export default function HeadJudgeDashboard({
         </div>
 
         <div
-          className="flex flex-wrap gap-2 text-xs font-semibold"
+          className="flex flex-wrap gap-2 text-sm font-semibold"
           role="status"
           aria-label="Placement capacity"
         >
@@ -615,7 +615,7 @@ export default function HeadJudgeDashboard({
             <button
               type="button"
               onClick={() => setCapWarning(null)}
-              className="text-xs font-semibold underline shrink-0"
+              className="text-sm font-semibold underline shrink-0"
             >
               Dismiss
             </button>
@@ -641,7 +641,7 @@ export default function HeadJudgeDashboard({
             <div>
               <label
                 htmlFor="filter-judge"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+                className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
               >
                 Assigned judge
               </label>
@@ -664,7 +664,7 @@ export default function HeadJudgeDashboard({
             <div>
               <label
                 htmlFor="filter-stage"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+                className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
               >
                 Stage
               </label>
@@ -685,7 +685,7 @@ export default function HeadJudgeDashboard({
             <div>
               <label
                 htmlFor="filter-placement"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+                className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
               >
                 Placement
               </label>
@@ -707,7 +707,7 @@ export default function HeadJudgeDashboard({
             <div>
               <label
                 htmlFor="filter-received"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+                className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
               >
                 Received status
               </label>
@@ -726,7 +726,7 @@ export default function HeadJudgeDashboard({
             <div>
               <label
                 htmlFor="sort-entries"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+                className="block text-sm font-semibold uppercase tracking-wide text-slate-700 mb-1"
               >
                 Sort by
               </label>
@@ -746,7 +746,7 @@ export default function HeadJudgeDashboard({
           </div>
         </div>
 
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-700">
           Showing {filteredEntries.length} of {allEntries.length} entries
         </p>
 
@@ -762,7 +762,7 @@ export default function HeadJudgeDashboard({
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Finalize decisions</h2>
-          <p className="text-base text-slate-500 mt-0.5">
+          <p className="text-base text-slate-700 mt-0.5">
             {placedCount === 0
               ? "No placements set yet."
               : `${placedCount} ${placedCount === 1 ? "entry has" : "entries have"} a placement.`}
@@ -784,7 +784,7 @@ export default function HeadJudgeDashboard({
             type="button"
             disabled={!allSubmitted || placedCount === 0}
             onClick={() => setReviewOpen(true)}
-            className="border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+            className="border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
           >
             Review and finalize results
           </button>
@@ -806,7 +806,7 @@ export default function HeadJudgeDashboard({
             <h3 id="review-results-title" className="text-lg font-semibold text-slate-900 mb-1">
               Review placements
             </h3>
-            <p className="text-base text-slate-500 mb-5">
+            <p className="text-base text-slate-700 mb-5">
               Confirm the placements below before locking in the final results.
             </p>
 
@@ -825,7 +825,7 @@ export default function HeadJudgeDashboard({
               title="Longlist (exact — not also shortlisted)"
               entries={placedByTier.longlist}
             />
-            <p className="text-sm text-slate-500 mb-4">
+            <p className="text-sm text-slate-700 mb-4">
               Nested totals: Longlist {membership.longlist}/{LONGLIST_CAP} · Shortlist{" "}
               {membership.shortlist}/{SHORTLIST_CAP}
             </p>
@@ -962,11 +962,11 @@ function PlacementGroup({
 }) {
   return (
     <div className="mb-4">
-      <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-2">
+      <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-700 mb-2">
         {title}
       </h4>
       {entries.length === 0 ? (
-        <p className="text-sm text-slate-400 italic">None selected</p>
+        <p className="text-sm text-slate-700 italic">None selected</p>
       ) : (
         <ul className="space-y-2">
           {entries.map((entry) => (
@@ -975,9 +975,9 @@ function PlacementGroup({
               className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
             >
               <span className="font-semibold text-slate-900">{entry.applicantName}</span>
-              <span className="text-slate-400 mx-1.5">·</span>
+              <span className="text-slate-700 mx-1.5">·</span>
               <span className="italic text-slate-700">{entry.bookTitle}</span>
-              <span className="block text-slate-500 mt-0.5 tracking-wide">
+              <span className="block text-slate-700 mt-0.5 tracking-wide">
                 {entry.reference}
               </span>
             </li>
@@ -996,7 +996,7 @@ function HeadJudgeSkeleton() {
           className="h-5 w-5 rounded-full border-2 border-[#23100A] border-t-transparent animate-spin"
           aria-hidden
         />
-        <span className="text-base text-slate-500">Loading head judge dashboard…</span>
+        <span className="text-base text-slate-700">Loading head judge dashboard…</span>
       </div>
       <div className="h-8 w-64 rounded-lg bg-slate-200/80 animate-pulse" />
       <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 shadow-sm">
