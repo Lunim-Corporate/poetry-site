@@ -181,15 +181,7 @@ function BookStatusTracker({ stage }: { stage: PipelineStage }) {
   );
 }
 
-function BookCard({
-  book,
-  shipping,
-  qrDataUrl,
-}: {
-  book: EntrantDashboardBook;
-  shipping: EntrantDashboardSubmission["shipping"];
-  qrDataUrl?: string;
-}) {
+function BookCard({ book }: { book: EntrantDashboardBook }) {
   const { stage, outcome } = bookStatusToPipeline(
     book.status,
     book.prize?.name
@@ -198,16 +190,11 @@ function BookCard({
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="text-lg font-semibold text-slate-900">
-          <span className="italic font-normal text-slate-800">
-            {book.title}
-          </span>
-        </h3>
-        <p className="text-sm font-semibold tracking-wide text-slate-600">
-          {book.reference}
-        </p>
-      </div>
+      <h3 className="text-lg font-semibold text-slate-900">
+        <span className="italic font-normal text-slate-800">
+          {book.title}
+        </span>
+      </h3>
 
       <BookStatusTracker stage={stage} />
 
@@ -239,20 +226,6 @@ function BookCard({
           </p>
         </div>
       )}
-
-      <div className="border-t border-slate-100 pt-4">
-        <PostingAddressSection
-          book={{
-            bookTitle: undefined,
-            shipping,
-          }}
-          reference={book.reference}
-          qrDataUrl={qrDataUrl}
-          showPrintButton
-          printLabelId={`print-label-${book.id}`}
-          variant="embedded"
-        />
-      </div>
     </div>
   );
 }
@@ -274,12 +247,18 @@ function SubmissionSection({
       year: "numeric",
     }
   );
-  const primaryReference = submission.books[0]?.reference;
+  const primaryBook = submission.books[0];
+  const primaryReference = primaryBook?.reference;
+  const primaryQrDataUrl = primaryBook
+    ? primaryBook.qrCodeUrl?.startsWith("data:")
+      ? primaryBook.qrCodeUrl
+      : qrByBookId[primaryBook.id]
+    : undefined;
 
   return (
     <div className="space-y-4">
-      <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 mb-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
+        <h2 className="text-lg font-semibold text-slate-900">
           Submission details
         </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-base">
@@ -308,28 +287,31 @@ function SubmissionSection({
             </div>
           )}
         </dl>
+
+        <div className="border-t border-slate-100 pt-4">
+          <PostingAddressSection
+            book={{ shipping: submission.shipping }}
+            reference={primaryReference}
+            qrDataUrl={primaryQrDataUrl}
+            showPrintButton
+            printLabelId={`print-label-${submission.id}`}
+            variant="embedded"
+            bookCount={bookCount}
+          />
+        </div>
       </div>
 
       <div className="space-y-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Your books</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Your Books</h2>
           <p className="text-base text-slate-500 mt-0.5">
-            Status, posting address, and progress for each book in your entry.
+            Status and progress for each book in your entry.
           </p>
         </div>
 
         <div className="space-y-4">
           {submission.books.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              shipping={submission.shipping}
-              qrDataUrl={
-                book.qrCodeUrl?.startsWith("data:")
-                  ? book.qrCodeUrl
-                  : qrByBookId[book.id]
-              }
-            />
+            <BookCard key={book.id} book={book} />
           ))}
         </div>
       </div>
@@ -384,20 +366,20 @@ export default function ApplicantDashboard({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="text-2xl font-bold text-slate-900">Your Dashboard</h1>
-          <p className="text-base text-slate-500 mt-1">
-            Track your {data.competitionName} entry.
-          </p>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="-translate-y-[2px] text-base text-slate-500 font-bold underline hover:no-underline hover:text-slate-700"
+          >
+            Sign out
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="text-sm text-slate-500 underline hover:text-slate-700"
-        >
-          Sign out
-        </button>
+        <p className="text-base text-slate-500 mt-1">
+          Track your {data.competitionName} entry.
+        </p>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm">

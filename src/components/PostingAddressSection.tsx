@@ -65,7 +65,9 @@ export default function PostingAddressSection({
   if (!shipping) {
     return (
       <StatusShell variant={variant} title={heading}>
-        <p className="text-base text-slate-500">Posting address unavailable for this book.</p>
+        <p className="text-base text-slate-500">
+          Posting address unavailable for this entry.
+        </p>
       </StatusShell>
     );
   }
