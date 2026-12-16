@@ -681,11 +681,12 @@ if (!authorised) {
     }
   }
 
-  // QR code is only generated when a verified shipping
-  // destination has been configured.
+  // Prefer the Sheets row URL for the QR when available; otherwise encode the
+  // entry reference so the label still prints without waiting on Sheets.
+  const qrPayload = sheetRowUrl || reference;
   const qrDataUrl =
-    shipping && sheetRowUrl
-      ? await QRCode.toDataURL(sheetRowUrl, {
+    shipping && qrPayload
+      ? await QRCode.toDataURL(qrPayload, {
           width: 224,
           margin: 1,
           color: {
@@ -712,146 +713,89 @@ if (!authorised) {
             successfully.
           </div>
 
-          <h2 className="text-xl font-semibold text-slate-900 mb-2">
-            Your competition entry is confirmed!
+          <h2 className="text-lg font-semibold text-slate-900 mb-1">
+            Print label and post your {bookLabel}
           </h2>
 
-          <p className="text-base text-slate-600 mb-5">
-            We have successfully registered your{" "}
-            {bookCount} {bookLabel} for the Maya Poetry
-            Book Awards.
+          {shipping ? (
+            <div className="mt-2 mb-5">
+              <PostingAddressSection
+                book={postingBookFromShipping(
+                  shipping,
+                  "assigned_not_posted",
+                  `success-${intent.id.slice(-8)}`
+                )}
+                reference={reference}
+                qrDataUrl={qrDataUrl ?? undefined}
+                showPrintButton
+                bookCount={bookCount}
+              />
+            </div>
+          ) : (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 mb-5">
+              <p className="text-sm font-semibold text-amber-900 mb-2">
+                Shipping instructions pending
+              </p>
+              <p className="text-sm text-amber-800">
+                Your competition entry has been registered successfully, but
+                the postal address is not yet available. Please do not send
+                your books until we provide you with confirmed shipping
+                instructions.
+              </p>
+            </div>
+          )}
+
+          <p className="text-sm text-slate-700 mt-4 leading-relaxed">
+            The reference QR code and number are for the organiser&apos;s use
+            only. If printing the label, please keep these elements visible. If
+            manually copying the details, just be sure to write out the
+            reference number.
+          </p>
+          <p className="text-sm text-slate-700 mt-3 leading-relaxed">
+            It is your responsibility to ensure the correct postage is applied
+            to your parcel and to pay for it. Incorrect postage could result in
+            your package being returned to you and possibly in you missing the
+            deadline.
+          </p>
+          <p className="text-sm text-slate-700 mt-3 leading-relaxed mb-6">
+            If posting from overseas (outside the UK), it is exclusively your
+            responsibility to fill out any customs forms and declarations that
+            may be needed.
           </p>
 
-          {/* Entry information */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 mb-6">
-            <h3 className="text-base font-semibold text-slate-900 mb-4">
-              Entry Details
-            </h3>
-
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="font-semibold text-slate-700">
-                  Entrant:
-                </span>{" "}
-                <span className="text-slate-900">
-                  {entrantName}
-                </span>
-              </div>
-
-              <div>
-                <span className="font-semibold text-slate-700">
-                  Email:
-                </span>{" "}
-                <span className="text-slate-900">
-                  {entrantEmail}
-                </span>
-              </div>
-
-              <div>
-                <span className="font-semibold text-slate-700">
-                  Number of books:
-                </span>{" "}
-                <span className="text-slate-900">
-                  {bookCount}
-                </span>
-              </div>
-
-              <div>
-                <span className="font-semibold text-slate-700">
-                  Payment reference:
-                </span>{" "}
-                <span className="break-all text-slate-900">
-                  {intent.id}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Registered books */}
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold text-slate-900 mb-3">
-              Your Registered Books
-            </h3>
-
-            <div className="space-y-3">
-              {books.map((book, index) => (
-                <div
-                  key={book.id}
-                  className="rounded-lg border border-slate-200 p-4"
-                >
-                  <p className="font-semibold text-slate-900">
-                    {index + 1}. {book.title}
-                  </p>
-
-                  <p className="text-sm text-slate-500 mt-1">
-                    Reference: {book.reference}
-                  </p>
-
-                  <p className="text-sm text-slate-500 mt-1">
-                    Status: {book.status}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Shipping instructions */}
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">
-              Print label and send your {bookLabel}
-            </h3>
-
-            {shipping && qrDataUrl ? (
-              <>
-                <p className="text-base text-slate-500 mb-4">
-                  Print the shipping label below and attach
-                  it securely to your parcel.
-                </p>
-
-                <PostingAddressSection
-                  book={postingBookFromShipping(
-                    shipping,
-                    "assigned_not_posted",
-                    `success-${intent.id.slice(-8)}`
-                  )}
-                  reference={reference}
-                  qrDataUrl={qrDataUrl}
-                  showPrintButton
-                />
-
-                <p className="text-xs text-slate-500 mt-4 leading-relaxed">
-                  Please ensure the correct postage is
-                  applied to your parcel.
-                </p>
-
-                <p className="text-xs text-slate-500 mt-3 leading-relaxed">
-                  If posting from outside the UK, you are
-                  responsible for any required customs
-                  declarations.
-                </p>
-              </>
-            ) : (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                <p className="text-sm font-semibold text-amber-900 mb-2">
-                  Shipping instructions pending
-                </p>
-
-                <p className="text-sm text-amber-800">
-                  {shipping
-                  ? "Your competition entry has been registered successfully, but your shipping label is not yet available. Please check again shortly. Do not make another payment."
-                  : "Your competition entry has been registered successfully, but the postal address is not yet available. Please do not send your books until the organisers provide confirmed shipping instructions."}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Account creation */}
           {checkout.user.isGhost && (
             <CreateAccountForm
               email={entrantEmail}
               paymentIntentId={intentId}
             />
           )}
+
+          {/* Entry information */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-left">
+            <h3 className="text-base font-semibold text-slate-900 mb-4">
+              Entry Confirmation
+            </h3>
+
+            <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
+              <span className="font-semibold text-slate-700">Name:</span>
+              <span className="text-slate-900 text-left">{entrantName}</span>
+
+              <span className="font-semibold text-slate-700">Email:</span>
+              <span className="text-slate-900 text-left">{entrantEmail}</span>
+
+              <span className="font-semibold text-slate-700">
+                {bookLabel.charAt(0).toUpperCase() + bookLabel.slice(1)}:
+              </span>
+              <span className="text-slate-900 text-left">
+                {resolvedBookTitles.join(", ")}
+              </span>
+
+              <span className="font-semibold text-slate-700">Reference:</span>
+              <span className="text-slate-900 text-left break-all">
+                {reference}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

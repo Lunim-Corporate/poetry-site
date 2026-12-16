@@ -78,9 +78,11 @@ export default function PostingAddressSection({
 
   return (
     <StatusShell variant={variant} title={heading}>
-      <p className="text-base text-slate-500">
-        Post your {bookWord} to the address below. Include your entry reference
-        on the parcel.
+      <p className="text-base text-slate-700">
+        Click the &ldquo;Print label&rdquo; button to print out the details
+        shown below, then stick this on the parcel for the {bookWord}{" "}
+        you&apos;re sending. Or, if you prefer, copy the details by hand.
+        Make sure to include the reference number - this is your proof of payment.
       </p>
       <ShippingAddressPanel
         shipping={shipping}
