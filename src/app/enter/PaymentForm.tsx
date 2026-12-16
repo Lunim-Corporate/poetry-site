@@ -96,6 +96,12 @@ function CheckoutForm({
     phone: billingDetails.phone || undefined,
   };
 
+  /** Stripe Payment Element already surfaces these inline — don't duplicate. */
+  function shouldShowExternalError(message: string | undefined): boolean {
+    if (!message) return true;
+    return !/select a payment method/i.test(message);
+  }
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -112,10 +118,12 @@ function CheckoutForm({
       const { error: submitError } = await elements.submit();
 
       if (submitError) {
-        setError(
-          submitError.message ??
-            "Payment details are invalid. Please try again."
-        );
+        if (shouldShowExternalError(submitError.message)) {
+          setError(
+            submitError.message ??
+              "Payment details are invalid. Please try again."
+          );
+        }
         return;
       }
 
@@ -132,10 +140,12 @@ function CheckoutForm({
         });
 
       if (confirmError) {
-        setError(
-          confirmError.message ??
-            "Payment failed. Please try again."
-        );
+        if (shouldShowExternalError(confirmError.message)) {
+          setError(
+            confirmError.message ??
+              "Payment failed. Please try again."
+          );
+        }
         return;
       }
 
