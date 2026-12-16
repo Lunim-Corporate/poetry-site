@@ -20,7 +20,7 @@ const claimGhostSchema = z.object({
     .max(255),
   password: z
     .string()
-    .min(12, "Password must contain at least 12 characters")
+    .min(8, "Password must contain at least 8 characters")
     .max(72, "Password must not exceed 72 characters"),
 });
 

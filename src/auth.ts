@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 
+import { redeemConfirmationToken } from "@/lib/emailConfirmation";
 import { prisma } from "@/lib/prisma";
 
 const loginSchema = z.object({
@@ -11,13 +12,20 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const confirmEmailSchema = z.object({
+  token: z.string().trim().min(1),
+});
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   session: {
     strategy: "jwt",
   },
 
   providers: [
     Credentials({
+      id: "credentials",
+      name: "Credentials",
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
@@ -36,7 +44,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email },
         });
 
-        if (!user || !user.passwordHash) {
+        // Ghost / unconfirmed accounts cannot sign in with a password.
+        if (!user || !user.passwordHash || user.isGhost) {
           return null;
         }
 
@@ -57,6 +66,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     }),
+
+    Credentials({
+      id: "confirm-email",
+      name: "Confirm Email",
+      credentials: {
+        token: { label: "Token", type: "text" },
+      },
+
+      async authorize(credentials) {
+        const parsed = confirmEmailSchema.safeParse(credentials);
+
+        if (!parsed.success) {
+          return null;
+        }
+
+        const claimed = await redeemConfirmationToken(parsed.data.token);
+
+        if (!claimed) {
+          return null;
+        }
+
+        return {
+          id: claimed.id,
+          name: claimed.name,
+          email: claimed.email,
+          role: claimed.role,
+          hasSubmissions: claimed.hasSubmissions,
+        };
+      },
+    }),
   ],
 
   callbacks: {
@@ -64,6 +103,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        if (
+          "hasSubmissions" in user &&
+          typeof user.hasSubmissions === "boolean"
+        ) {
+          token.hasSubmissions = user.hasSubmissions;
+        }
       }
 
       return token;
@@ -76,6 +121,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (token.role) {
           session.user.role = token.role;
+        }
+
+        if (typeof token.hasSubmissions === "boolean") {
+          session.user.hasSubmissions = token.hasSubmissions;
         }
       }
 

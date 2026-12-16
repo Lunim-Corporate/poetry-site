@@ -1,12 +1,15 @@
-
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { hash } from "bcryptjs";
 
+import { issueAccountConfirmation } from "@/lib/emailConfirmation";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validations/auth";
 
 export const runtime = "nodejs";
+
+const EXISTING_ENTRANT_MESSAGE =
+  "An entrant with that email address already exists. Please sign in.";
 
 export async function POST(request: Request) {
   try {
@@ -36,45 +39,69 @@ export async function POST(request: Request) {
 
     const { name, email, password, phoneNumber } = result.data;
     const normalizedEmail = email.toLowerCase();
+    const passwordHash = await hash(password, 12);
 
     const existingUser = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true },
+      select: {
+        id: true,
+        isGhost: true,
+        passwordHash: true,
+        role: true,
+      },
     });
 
-    if (existingUser) {
+    // Existing real account (or ghost already claimed with a password).
+    if (existingUser && (!existingUser.isGhost || existingUser.passwordHash)) {
       return NextResponse.json(
-        { success: false, message: "Unable to register with these details" },
+        { success: false, message: EXISTING_ENTRANT_MESSAGE },
         { status: 409 }
       );
     }
 
-    const passwordHash = await hash(password, 12);
+    let userId: string;
 
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email: normalizedEmail,
-        passwordHash,
-        phoneNumber: phoneNumber || null,
-        role: "ENTRANT",
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
+    // Ghost with prior checkout/entries: keep as ghost until email confirm.
+    if (existingUser?.isGhost) {
+      await prisma.user.update({
+        where: { id: existingUser.id },
+        data: {
+          name,
+          phoneNumber: phoneNumber || null,
+          role: "ENTRANT",
+        },
+      });
+      userId = existingUser.id;
+    } else {
+      // New email: create a ghost account pending confirmation.
+      const user = await prisma.user.create({
+        data: {
+          name,
+          email: normalizedEmail,
+          phoneNumber: phoneNumber || null,
+          role: "ENTRANT",
+          isGhost: true,
+        },
+        select: { id: true },
+      });
+      userId = user.id;
+    }
+
+    await issueAccountConfirmation({
+      userId,
+      email: normalizedEmail,
+      name,
+      pendingPasswordHash: passwordHash,
+      phoneNumber,
     });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Registration successful",
-        data: user,
+        message: "Confirmation email sent",
+        pendingConfirmation: true,
       },
-      { status: 201 }
+      { status: existingUser ? 200 : 201 }
     );
   } catch (error) {
     if (
@@ -82,7 +109,7 @@ export async function POST(request: Request) {
       error.code === "P2002"
     ) {
       return NextResponse.json(
-        { success: false, message: "Unable to register with these details" },
+        { success: false, message: EXISTING_ENTRANT_MESSAGE },
         { status: 409 }
       );
     }

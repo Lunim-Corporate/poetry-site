@@ -1,18 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Known valid page routes. Anything not matching these patterns
- * gets 301-redirected to the homepage (catches legacy/unknown URLs).
+ * Known valid page routes. Anything else gets a 404 (not a redirect — browsers
+ * cache permanent redirects and newly added routes can look "broken").
  * Trailing slashes are allowed on valid routes.
  */
 const VALID_PATHS = [
   /^\/$/, // homepage
   /^\/enter(\/success)?\/?$/,
   /^\/dashboard\/?$/,
-  /^\/account\/?$/,
+  /^\/account(\/confirm(\/continue)?)?\/?$/,
+  // Legacy confirm path (kept for older emails); prefer /account/confirm
+  /^\/confirm-email\/?$/,
   /^\/judge\/?$/,
   /^\/past-winners(\/\d{4})?\/?$/,
   /^\/slice-simulator\/?$/,
+  /^\/not-found\/?$/,
 ];
 
 export function proxy(request: NextRequest) {
@@ -25,7 +28,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  return NextResponse.redirect(new URL("/", request.url), { status: 301 });
+  // Rewrite to the App Router not-found UI with a real 404 status.
+  return NextResponse.rewrite(new URL("/not-found", request.url), {
+    status: 404,
+  });
 }
 
 export const config = {

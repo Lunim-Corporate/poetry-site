@@ -61,12 +61,34 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  judgeProfile     JudgeProfile?
-  submissions      Submission[]
-  judgements       Judgement[]
-  pendingCheckouts PendingCheckout[]
+  judgeProfile              JudgeProfile?
+  submissions               Submission[]
+  judgements                Judgement[]
+  pendingCheckouts          PendingCheckout[]
+  emailConfirmationTokens   EmailConfirmationToken[]
 
   @@map("users")
+}
+
+// -------------------------------------
+// EMAIL CONFIRMATION (signup)
+// -------------------------------------
+
+model EmailConfirmationToken {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  tokenHash           String    @unique @map("token_hash") @db.VarChar(64)
+  pendingPasswordHash String    @map("pending_password_hash") @db.VarChar(255)
+  pendingName         String    @map("pending_name") @db.VarChar(255)
+  pendingPhoneNumber  String?   @map("pending_phone_number") @db.VarChar(50)
+  expiresAt           DateTime  @map("expires_at")
+  usedAt              DateTime? @map("used_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_confirmation_tokens")
 }
 
 // -------------------------------------

@@ -402,7 +402,7 @@ export default function ApplicantDashboard({
           </button>
         </div>
         <p className="text-base text-slate-500 mt-1">
-          Track your {data.competitionName} entry.
+          Track your {data.competitionName} entries.
         </p>
       </div>
 
@@ -431,7 +431,7 @@ export default function ApplicantDashboard({
             strokeWidth={1.5}
           />
           <h2 className="text-xl font-semibold text-slate-900">
-            No submissions yet
+            No entries yet
           </h2>
           <p className="mx-auto mt-3 max-w-md text-base text-slate-500">
             Once you complete a competition entry, your books and their

@@ -264,10 +264,10 @@ export default function AccountAuthPanel() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [entryReference, setEntryReference] = useState("");
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [pendingConfirmation, setPendingConfirmation] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
@@ -275,9 +275,9 @@ export default function AccountAuthPanel() {
     setTab(next);
     setError("");
     setSuccess("");
+    setPendingConfirmation(false);
     setPassword("");
     setName("");
-    setEntryReference("");
   }
 
 
@@ -347,14 +347,8 @@ export default function AccountAuthPanel() {
         return;
       }
 
-      setTab("login");
       setPassword("");
-      setName("");
-      setEntryReference("");
-
-      setSuccess(
-        "Account created successfully. You can now log in."
-      );
+      setPendingConfirmation(true);
     } catch (error) {
       console.error("Authentication error:", error);
 
@@ -411,11 +405,18 @@ export default function AccountAuthPanel() {
           : "Create your account"}
       </h1>
 
-      <p className="text-base text-slate-500 mb-5">
-        {tab === "login"
-          ? "Track your entry status, judge progress and results."
-          : "Create your Maya account to manage your competition entries."}
-      </p>
+      {tab === "signup" && pendingConfirmation ? (
+        <p className="text-base text-slate-600 mb-5">
+          You have been sent an email to confirm your email address. Please
+          follow the instructions in that message.
+        </p>
+      ) : (
+        <p className="text-base text-slate-500 mb-5">
+          {tab === "login"
+            ? "Track your entry status, judge progress and results."
+            : "Create your Maya account to manage your competition entries."}
+        </p>
+      )}
 
       {/* Error message */}
       {error && (
@@ -437,7 +438,7 @@ export default function AccountAuthPanel() {
         </div>
       )}
 
-      {/* Authentication form */}
+      {!(tab === "signup" && pendingConfirmation) && (
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {/* Full name — signup only */}
         {tab === "signup" && (
@@ -503,7 +504,7 @@ export default function AccountAuthPanel() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={tab === "signup" ? 12 : undefined}
+            minLength={tab === "signup" ? 8 : undefined}
             className={inputClassName}
             placeholder={
               tab === "login"
@@ -514,41 +515,10 @@ export default function AccountAuthPanel() {
 
           {tab === "signup" && (
             <p className="mt-1.5 text-sm text-slate-500">
-              Use at least 12 characters.
+              Use at least 8 characters.
             </p>
           )}
         </div>
-
-        {/* Optional entry reference — signup only */}
-        {tab === "signup" && (
-          <div>
-            <label
-              htmlFor="auth-entry-reference"
-              className="block text-base font-medium text-slate-700 mb-1"
-            >
-              Entry reference number{" "}
-              <span className="text-slate-400 font-normal">
-                (optional)
-              </span>
-            </label>
-
-            <input
-              id="auth-entry-reference"
-              type="text"
-              value={entryReference}
-              onChange={(e) => setEntryReference(e.target.value)}
-              className={inputClassName}
-              placeholder="MAYA-2026-XXXXXXXX"
-              autoComplete="off"
-            />
-
-            <p className="mt-1.5 text-sm text-slate-500 leading-relaxed">
-              If you already have a competition entry reference, you can
-              enter it here. Entry linking is not yet available, so this
-              reference will not be saved.
-            </p>
-          </div>
-        )}
 
         {/* Submit button */}
         <button
@@ -566,17 +536,19 @@ export default function AccountAuthPanel() {
           }
         </button>
       </form>
+      )}
 
       {/* Forgot password */}
       {tab === "login" && (
         <div className="mt-4 text-center">
           <p className="text-sm text-slate-500">
-            Password recovery will be available soon.
+            FORGOT PASSWORD LINK TODO.
           </p>
         </div>
       )}
 
       {/* Switch between login and signup */}
+      {!(tab === "signup" && pendingConfirmation) && (
       <div className="mt-6 text-center text-sm text-slate-600">
         {tab === "login" ? (
           <p>
@@ -602,6 +574,7 @@ export default function AccountAuthPanel() {
           </p>
         )}
       </div>
+      )}
     </div>
   );
 }

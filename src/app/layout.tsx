@@ -18,6 +18,7 @@ import {
 } from "@/utils/pastWinnersYearStatus";
 import "./globals.css";
 import BackToTopButton from "@/components/BackToTopButton";
+import FlashToast from "@/components/FlashToast";
 import { auth } from "@/auth";
 import { shouldShowAccountNav } from "@/lib/competition";
 
@@ -145,6 +146,7 @@ export default async function RootLayout({
             pastWinnersNavYears={pastWinnersNavYears}
           />
           <main>{children}</main>
+          <FlashToast />
           <BackToTopButton />
           <FooterSlice
             slice={footerSlice || defaultFooterSlice}
