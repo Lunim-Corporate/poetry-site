@@ -47,16 +47,16 @@ function rowBackgroundClass(
 ): string {
   if (variant === "sub_judge") {
     if (tone === "rejected") {
-      return expanded ? "bg-red-50" : "bg-red-50 hover:bg-red-100/70";
+      return "bg-red-50 hover:bg-red-100/70";
     }
     if (tone === "selected") {
-      return expanded ? "bg-amber-50" : "bg-amber-50 hover:bg-amber-100/70";
+      return "bg-amber-50 hover:bg-amber-100/70";
     }
   }
 
   return expanded
-    ? "bg-slate-50/80"
-    : "bg-white hover:bg-slate-50/40";
+    ? "bg-slate-50/80 hover:bg-slate-100/70"
+    : "bg-white hover:bg-slate-50";
 }
 
 /**
