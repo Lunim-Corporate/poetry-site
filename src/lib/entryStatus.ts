@@ -42,7 +42,7 @@ export async function getEntryStatus(
   }
 
   // Retrieve the checkout and submission details.
-  const checkout = await prisma.pendingCheckout.findUnique({
+  const checkout = await prisma.checkout.findUnique({
     where: {
       stripePaymentIntentId: paymentIntentId,
     },

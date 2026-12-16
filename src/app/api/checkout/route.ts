@@ -188,7 +188,7 @@ export async function POST(request: NextRequest) {
 
     // 5. Create or reuse a PENDING checkout for this wizard entry token.
     // Going back from step 3 → 2 and forward again must not 409 on the same token.
-    const existingCheckout = await prisma.pendingCheckout.findUnique({
+    const existingCheckout = await prisma.checkout.findUnique({
       where: { entryToken: token },
     });
 
@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
         : createGuestCheckoutAccess();
 
     const checkout = existingCheckout
-      ? await prisma.pendingCheckout.update({
+      ? await prisma.checkout.update({
           where: { id: existingCheckout.id },
           data: {
             competitionId: competition.id,
@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
               : {}),
           },
         })
-      : await prisma.pendingCheckout.create({
+      : await prisma.checkout.create({
           data: {
             userId: user.id,
             competitionId: competition.id,
@@ -352,7 +352,7 @@ export async function POST(request: NextRequest) {
       );
 
       // 9. Link Stripe payment to PostgreSQL checkout
-      await prisma.pendingCheckout.update({
+      await prisma.checkout.update({
         where: { id: checkout.id },
         data: {
           stripePaymentIntentId: intent.id,

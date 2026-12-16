@@ -1,4 +1,3 @@
-
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { assignJudgeToSubmission } from "@/lib/judgeAllocation";
@@ -15,7 +14,7 @@ export async function processSuccessfulStripePayment(
   }
 
   // 2. Find the corresponding checkout
-  const checkout = await prisma.pendingCheckout.findUnique({
+  const checkout = await prisma.checkout.findUnique({
     where: {
       stripePaymentIntentId: paymentIntent.id,
     },
@@ -58,7 +57,7 @@ export async function processSuccessfulStripePayment(
 
   // 6. Atomically register the paid competition entry
   const result = await prisma.$transaction(async (tx) => {
-    const claimed = await tx.pendingCheckout.updateMany({
+    const claimed = await tx.checkout.updateMany({
       where: {
         id: checkout.id,
         status: "PENDING",
@@ -70,7 +69,7 @@ export async function processSuccessfulStripePayment(
 
     // Handle repeated webhook events safely
     if (claimed.count === 0) {
-      const existing = await tx.pendingCheckout.findUnique({
+      const existing = await tx.checkout.findUnique({
         where: { id: checkout.id },
         include: { submission: true },
       });
@@ -93,7 +92,7 @@ export async function processSuccessfulStripePayment(
       );
     }
 
-    const referenceBase =
+    const reference =
       `MAYA-${checkout.createdAt.getUTCFullYear()}-` +
       checkout.id.replace(/-/g, "").slice(0, 16).toUpperCase();
 
@@ -101,13 +100,12 @@ export async function processSuccessfulStripePayment(
       data: {
         competitionId: checkout.competitionId,
         entrantId: checkout.userId,
-        pendingCheckoutId: checkout.id,
-        title: "Poetic Poems Entry",
+        checkoutId: checkout.id,
+        reference,
         books: {
           create: checkout.bookTitles.map((title, index) => ({
             title: title.trim(),
-            reference:
-              `${referenceBase}-${String(index + 1).padStart(2, "0")}`,
+            reference: String(index + 1),
             status: "SUBMITTED",
           })),
         },

@@ -163,7 +163,7 @@ async function main() {
     where: {
       competitionId: competition.id,
       entrantId: entrant.id,
-      title: "Riverlight",
+      reference: "DEMO-0001",
     },
     include: { books: true },
   });
@@ -173,10 +173,10 @@ async function main() {
       data: {
         competitionId: competition.id,
         entrantId: entrant.id,
-        title: "Riverlight",
+        reference: "DEMO-0001",
         books: {
           create: {
-            reference: "DEMO-0001",
+            reference: "1",
             title: "Riverlight",
             status: "SUB_RECEIVED",
           },

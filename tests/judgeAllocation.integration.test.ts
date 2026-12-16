@@ -111,13 +111,13 @@ test("database-backed judge allocation", async (t) => {
         data: {
           competitionId: competition.id,
           entrantId: entrant.id,
-          title: "Temporary Allocation Test Entry",
+          reference: `TEST-${randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`,
           books: {
             create: Array.from(
               { length: bookCount },
               (_, index) => ({
                 title: `Test Book ${index + 1}`,
-                reference: `TEST-${randomUUID()}`,
+                reference: String(index + 1),
                 status: "SUBMITTED" as const,
               })
             ),

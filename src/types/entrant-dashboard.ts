@@ -22,7 +22,7 @@ export type EntrantDashboardBook = {
 
 export type EntrantDashboardSubmission = {
   id: string;
-  title: string;
+  reference: string;
   createdAt: string;
   competition: {
     id: string;
@@ -36,7 +36,5 @@ export type EntrantDashboardSubmission = {
 export type EntrantDashboardData = {
   name: string;
   email: string;
-  /** Current competition name for dashboard copy. */
-  competitionName: string;
   submissions: EntrantDashboardSubmission[];
 };

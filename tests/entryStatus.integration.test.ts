@@ -69,7 +69,7 @@ test("database-backed entry status service", async (t) => {
         ? createGuestCheckoutAccess()
         : null;
 
-      const checkout = await prisma.pendingCheckout.create({
+      const checkout = await prisma.checkout.create({
         data: {
           userId: entrant.id,
           competitionId: competition.id,
@@ -99,14 +99,14 @@ test("database-backed entry status service", async (t) => {
         data: {
           competitionId: competition.id,
           entrantId: entrant.id,
-          pendingCheckoutId: checkoutId,
-          title: "Temporary Entry Status Test",
+          checkoutId: checkoutId,
+          reference: `TEST-${randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`,
           books: {
             create: Array.from(
               { length: bookCount },
               (_, index) => ({
                 title: `Test Book ${index + 1}`,
-                reference: `TEST-${randomUUID()}`,
+                reference: String(index + 1),
                 status: "SUBMITTED" as const,
               })
             ),
@@ -391,7 +391,7 @@ test("database-backed entry status service", async (t) => {
           true
         );
 
-        await prisma.pendingCheckout.update({
+        await prisma.checkout.update({
           where: {
             id: checkout.id,
           },
@@ -552,7 +552,7 @@ test("database-backed entry status service", async (t) => {
             },
           }),
 
-          prisma.pendingCheckout.deleteMany({
+          prisma.checkout.deleteMany({
             where: {
               competitionId,
             },

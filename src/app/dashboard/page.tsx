@@ -50,16 +50,11 @@ export default async function DashboardPage() {
   let entrantData: EntrantDashboardData | null = null;
 
   if (user.role === "ENTRANT") {
-    const [submissions, competition] = await Promise.all([
-      getEntrantSubmissions(user.id),
-      getCurrentCompetition(),
-    ]);
+    const submissions = await getEntrantSubmissions(user.id);
 
     entrantData = {
       name: user.name,
       email: user.email,
-      competitionName:
-        competition?.name?.trim() || "Maya Poetry Book Awards",
       submissions: submissions.map((submission) => {
         const shipping =
           submission.assignedJudge
@@ -71,7 +66,7 @@ export default async function DashboardPage() {
 
         return {
           id: submission.id,
-          title: submission.title,
+          reference: submission.reference,
           createdAt: submission.createdAt.toISOString(),
           competition: {
             id: submission.competition.id,

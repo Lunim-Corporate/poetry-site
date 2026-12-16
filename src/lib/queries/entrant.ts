@@ -8,7 +8,10 @@ export async function getEntrantSubmissions(entrantId: string) {
     where: {
       entrantId,
     },
-    include: {
+    select: {
+      id: true,
+      reference: true,
+      createdAt: true,
       competition: {
         select: {
           id: true,

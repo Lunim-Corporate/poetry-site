@@ -66,7 +66,7 @@ export async function POST(request: Request) {
 
     const { paymentIntentId, password } = parsed.data;
 
-    const checkout = await prisma.pendingCheckout.findUnique({
+    const checkout = await prisma.checkout.findUnique({
       where: { stripePaymentIntentId: paymentIntentId },
       select: {
         id: true,

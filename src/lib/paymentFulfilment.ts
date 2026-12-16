@@ -142,7 +142,7 @@ export async function syncPaymentToGoogleSheets(
 
   try {
     const sheetRowUrl = await syncVerifiedPaidEntry({
-      reference: books[0].reference,
+      reference: checkout.submission.reference,
       token: checkout.entryToken,
       name: checkout.user.name,
       email: checkout.user.email,

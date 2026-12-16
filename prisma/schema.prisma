@@ -64,7 +64,7 @@ model User {
   judgeProfile              JudgeProfile?
   submissions               Submission[]
   judgements                Judgement[]
-  pendingCheckouts          PendingCheckout[]
+  checkouts                 Checkout[]
   emailConfirmationTokens   EmailConfirmationToken[]
 
   @@map("users")
@@ -92,10 +92,10 @@ model EmailConfirmationToken {
 }
 
 // -------------------------------------
-// PENDING CHECKOUT
+// CHECKOUT
 // -------------------------------------
 
-model PendingCheckout {
+model Checkout {
   id                    String         @id @default(uuid()) @db.Uuid
   userId                String         @map("user_id") @db.Uuid
   competitionId         String         @map("competition_id") @db.Uuid
@@ -119,7 +119,7 @@ model PendingCheckout {
 
   @@index([userId])
   @@index([competitionId])
-  @@map("pending_checkouts")
+  @@map("checkouts")
 }
 
 model PaymentFulfillment {
@@ -137,7 +137,7 @@ model PaymentFulfillment {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  checkout PendingCheckout @relation(fields: [checkoutId], references: [id])
+  checkout Checkout @relation(fields: [checkoutId], references: [id])
 
   sheetsStatus    FulfillmentStatus @default(PENDING) @map("sheets_status")
   sheetsClaimedAt DateTime?         @map("sheets_claimed_at")
@@ -178,8 +178,8 @@ model Competition {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  submissions      Submission[]
-  pendingCheckouts PendingCheckout[]
+  submissions Submission[]
+  checkouts   Checkout[]
 
   @@map("competitions")
 }
@@ -189,21 +189,22 @@ model Competition {
 // -------------------------------------
 
 model Submission {
-  id                String   @id @default(uuid()) @db.Uuid
-  competitionId     String   @map("competition_id") @db.Uuid
-  entrantId         String   @map("entrant_id") @db.Uuid
-  pendingCheckoutId String?  @unique @map("pending_checkout_id") @db.Uuid
-  title             String   @db.VarChar(255)
-  coverImageUrl     String?  @map("cover_image_url") @db.Text
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-  assignedJudgeId   String?  @map("assigned_judge_id") @db.Uuid
+  id              String   @id @default(uuid()) @db.Uuid
+  competitionId   String   @map("competition_id") @db.Uuid
+  entrantId       String   @map("entrant_id") @db.Uuid
+  checkoutId      String?  @unique @map("checkout_id") @db.Uuid
+  /// Entry reference shared by all books in this submission (e.g. MAYA-2026-…).
+  reference       String   @unique @db.VarChar(50)
+  coverImageUrl   String?  @map("cover_image_url") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  assignedJudgeId String?  @map("assigned_judge_id") @db.Uuid
 
-  competition     Competition      @relation(fields: [competitionId], references: [id])
-  entrant         User             @relation(fields: [entrantId], references: [id])
-  pendingCheckout PendingCheckout? @relation(fields: [pendingCheckoutId], references: [id])
-  assignedJudge   JudgeProfile?    @relation(fields: [assignedJudgeId], references: [id], onDelete: Restrict)
-  books           Book[]
+  competition   Competition   @relation(fields: [competitionId], references: [id])
+  entrant       User          @relation(fields: [entrantId], references: [id])
+  checkout      Checkout?     @relation(fields: [checkoutId], references: [id])
+  assignedJudge JudgeProfile? @relation(fields: [assignedJudgeId], references: [id], onDelete: Restrict)
+  books         Book[]
 
   @@index([competitionId])
   @@index([entrantId])
@@ -219,7 +220,8 @@ model Book {
   id            String     @id @default(uuid()) @db.Uuid
   submissionId  String     @map("submission_id") @db.Uuid
   prizeId       String?    @map("prize_id") @db.Uuid
-  reference     String     @unique @db.VarChar(50)
+  /// Book number within the submission (1, 2, …).
+  reference     String     @db.VarChar(10)
   title         String     @db.VarChar(255)
   coverImageUrl String?    @map("cover_image_url") @db.Text
   status        BookStatus @default(SUBMITTED)
@@ -231,6 +233,7 @@ model Book {
   prize      Prize?      @relation(fields: [prizeId], references: [id])
   judgements Judgement[]
 
+  @@unique([submissionId, reference])
   @@index([submissionId])
   @@index([prizeId])
   @@map("books")
