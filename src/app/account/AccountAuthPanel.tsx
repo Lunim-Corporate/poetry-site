@@ -508,7 +508,7 @@ export default function AccountAuthPanel() {
             placeholder={
               tab === "login"
                 ? "Your password"
-                : "Choose a password (minimum 12 characters)"
+                : "Choose a password"
             }
           />
 
