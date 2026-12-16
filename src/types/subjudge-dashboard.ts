@@ -1,0 +1,37 @@
+import type { BookStatus } from "@prisma/client";
+
+import type { ShippingAddress } from "@/components/ShippingAddressPanel";
+
+export type SubJudgeDashboardBook = {
+  id: string;
+  applicantName: string;
+  /** Shared entry reference for the submission. */
+  reference: string;
+  /** Book number within the submission (e.g. "1"). */
+  bookNumber: string;
+  bookTitle: string;
+  /** ISO date (YYYY-MM-DD) for table display. */
+  dateReceived: string;
+  booksFromApplicant: number;
+  bookIndexFromApplicant: number;
+  status: BookStatus;
+  feedback: string;
+  /** Book has been marked received (status beyond SUBMITTED). */
+  received: boolean;
+  /** Pass selected — status SUB_REJECTED. */
+  passed: boolean;
+  /** Shortlist selected — status SUB_SELECTED (or later). */
+  shortlisted: boolean;
+};
+
+export type SubJudgeDashboardData = {
+  judgeName: string;
+  judgeEmail: string;
+  books: SubJudgeDashboardBook[];
+  /** Max books in a submitted selection (from BOOKS_PER_SELECTION). */
+  booksPerSelection: number;
+  /** True once the shortlist has been submitted to the head judge. */
+  submitted: boolean;
+  headJudgeShipping: ShippingAddress | null;
+  shortlistParcelReference: string;
+};

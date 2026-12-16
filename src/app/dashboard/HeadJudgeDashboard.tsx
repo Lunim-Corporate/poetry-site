@@ -736,7 +736,7 @@ export default function HeadJudgeDashboard({
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 className={`${selectClassName} w-full`}
               >
-                <option value="date_received">Entered date (oldest first)</option>
+                <option value="date_received">Entry date (oldest first)</option>
                 <option value="book_title">Book title (A–Z)</option>
                 <option value="applicant_name">Applicant name (A–Z)</option>
                 <option value="payment">Payment (high–low)</option>

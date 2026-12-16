@@ -7,11 +7,13 @@ import { getCurrentCompetition } from "@/lib/competition";
 import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
 import { prisma } from "@/lib/prisma";
 import { getEntrantSubmissions } from "@/lib/queries/entrant";
+import { getSubJudgeDashboardData } from "@/lib/queries/subjudge";
 
 import DashboardGate from "./DashboardGate";
 import DashboardSessionProvider from "./DashboardSessionProvider";
 
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
+import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 
 export async function generateMetadata(): Promise<Metadata> {
   const competition = await getCurrentCompetition();
@@ -48,6 +50,7 @@ export default async function DashboardPage() {
   }
 
   let entrantData: EntrantDashboardData | null = null;
+  let subJudgeData: SubJudgeDashboardData | null = null;
 
   if (user.role === "ENTRANT") {
     const submissions = await getEntrantSubmissions(user.id);
@@ -86,11 +89,16 @@ export default async function DashboardPage() {
     };
   }
 
+  if (user.role === "SUBJUDGE") {
+    subJudgeData = await getSubJudgeDashboardData(user.id);
+  }
+
   return (
     <DashboardSessionProvider>
       <DashboardGate
         role={user.role}
         entrantData={entrantData}
+        subJudgeData={subJudgeData}
       />
     </DashboardSessionProvider>
   );

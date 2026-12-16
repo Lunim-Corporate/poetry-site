@@ -127,6 +127,8 @@ async function main() {
     },
   ];
 
+  const filterJudgeProfiles: { email: string; profileId: string }[] = [];
+
   for (const filterJudge of filterJudges) {
     const user = await upsertUser({
       email: filterJudge.email,
@@ -135,7 +137,7 @@ async function main() {
       passwordHash,
     });
 
-    await prisma.judgeProfile.upsert({
+    const profile = await prisma.judgeProfile.upsert({
       where: { userId: user.id },
       update: {
         title: filterJudge.title,
@@ -149,7 +151,14 @@ async function main() {
         assignmentOrder: filterJudge.assignmentOrder,
       },
     });
+
+    filterJudgeProfiles.push({
+      email: filterJudge.email,
+      profileId: profile.id,
+    });
   }
+
+  const filterJudgeAProfileId = filterJudgeProfiles[0]?.profileId;
 
   const entrant = await upsertUser({
     email: "entrant@example.com",
@@ -174,15 +183,157 @@ async function main() {
         competitionId: competition.id,
         entrantId: entrant.id,
         reference: "DEMO-0001",
+        assignedJudgeId: filterJudgeAProfileId,
         books: {
           create: {
             reference: "1",
             title: "Riverlight",
-            status: "SUB_RECEIVED",
+            status: "SUBMITTED",
           },
         },
       },
     });
+  } else if (filterJudgeAProfileId && !existingSubmission.assignedJudgeId) {
+    await prisma.submission.update({
+      where: { id: existingSubmission.id },
+      data: { assignedJudgeId: filterJudgeAProfileId },
+    });
+  }
+
+  // Prototype queue for filter judge A (mirrors the aksinia mock set).
+  const subJudgeQueue = [
+    {
+      reference: "MAYA-2026-P8K2M1QX",
+      applicantName: "Priya Sharma",
+      bookTitles: ["Monsoon Letters"],
+    },
+    {
+      reference: "MAYA-2026-R4T9N2LW",
+      applicantName: "Marcus Webb",
+      bookTitles: ["Saltwater Hymns", "Night Buses Home"],
+    },
+    {
+      reference: "MAYA-2026-H7C3B5YD",
+      applicantName: "Elena Vasquez",
+      bookTitles: ["The Soft Architecture of Grief"],
+    },
+    {
+      reference: "MAYA-2026-K1F6Z8AP",
+      applicantName: "Tomás O’Brien",
+      bookTitles: [
+        "Harbour Lights",
+        "Field Notes from Nowhere",
+        "A Brief Inventory of Rain",
+      ],
+    },
+    {
+      reference: "MAYA-2026-M2Q9V4JE",
+      applicantName: "Aisha Rahman",
+      bookTitles: ["Glass Orchard"],
+    },
+    {
+      reference: "MAYA-2026-D5W1X7ST",
+      applicantName: "Jonah Keller",
+      bookTitles: ["Maps Without Borders", "The Quiet Hours"],
+    },
+    {
+      reference: "MAYA-2026-G8N4C2UR",
+      applicantName: "Mei Lin Chen",
+      bookTitles: ["Paper Lanterns, Still Burning"],
+    },
+    {
+      reference: "MAYA-2026-B3H9L6FK",
+      applicantName: "Daniel Okonkwo",
+      bookTitles: ["Drumskin and Dust"],
+    },
+    {
+      reference: "MAYA-2026-Y6P2A1NM",
+      applicantName: "Sophie Laurent",
+      bookTitles: ["Rue des Étoiles", "Winter Tables"],
+    },
+    {
+      reference: "MAYA-2026-T9E5R3QW",
+      applicantName: "Ibrahim Hassan",
+      bookTitles: ["Olive Grove Psalms"],
+    },
+    {
+      reference: "MAYA-2026-V4S8D7ZX",
+      applicantName: "Clara Jensen",
+      bookTitles: ["Northern Windows"],
+    },
+    {
+      reference: "MAYA-2026-L7J1K9HC",
+      applicantName: "Noah Patel",
+      bookTitles: ["River Mouth", "What the Tide Keeps"],
+    },
+    {
+      reference: "MAYA-2026-W2M6P4BG",
+      applicantName: "Freya Nilsson",
+      bookTitles: ["Frost Line"],
+    },
+    {
+      reference: "MAYA-2026-C5A9T8YD",
+      applicantName: "Luis Fernández",
+      bookTitles: ["Plaza de los Olvidos"],
+    },
+  ];
+
+  if (filterJudgeAProfileId) {
+    let bookCount = 0;
+
+    for (const [index, entry] of subJudgeQueue.entries()) {
+      const queueEntrant = await upsertUser({
+        email: `sj-entrant-${index + 1}@example.com`,
+        name: entry.applicantName,
+        role: "ENTRANT",
+        passwordHash,
+      });
+
+      const existing = await prisma.submission.findUnique({
+        where: { reference: entry.reference },
+        include: { books: true },
+      });
+
+      if (existing) {
+        if (existing.assignedJudgeId !== filterJudgeAProfileId) {
+          await prisma.submission.update({
+            where: { id: existing.id },
+            data: { assignedJudgeId: filterJudgeAProfileId },
+          });
+        }
+        bookCount += existing.books.length;
+        continue;
+      }
+
+      // Backdate so SUB_RECEIVED books show as "In judging" on the dashboard.
+      const receivedAt = new Date();
+      receivedAt.setUTCDate(receivedAt.getUTCDate() - 21);
+
+      const submission = await prisma.submission.create({
+        data: {
+          competitionId: competition.id,
+          entrantId: queueEntrant.id,
+          reference: entry.reference,
+          assignedJudgeId: filterJudgeAProfileId,
+          createdAt: receivedAt,
+          books: {
+            create: entry.bookTitles.map((title, bookIndex) => ({
+              reference: String(bookIndex + 1),
+              title,
+              status: "SUBMITTED" as const,
+              createdAt: receivedAt,
+            })),
+          },
+        },
+        include: { books: true },
+      });
+
+      bookCount += submission.books.length;
+    }
+
+    console.log(
+      `  sub-judge A queue: ${bookCount} books across ${subJudgeQueue.length} entries`
+    );
   }
 
   console.log("Seeded local development data:");

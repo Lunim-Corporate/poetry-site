@@ -49,6 +49,14 @@ export function getJudgeAssignmentConfig(): JudgeAssignmentConfig {
   };
 }
 
+/** How many books a filter judge must select before submitting. */
+export function getBooksPerSelection(): number {
+  return parsePositiveInteger(
+    process.env.BOOKS_PER_SELECTION,
+    "BOOKS_PER_SELECTION"
+  );
+}
+
 export function selectJudgeForSubmission(
   filterJudges: FilterJudgeAllocation[],
   headJudgeId: string,
