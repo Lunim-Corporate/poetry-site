@@ -1,11 +1,17 @@
 "use client";
 
 import { type ReactNode } from "react";
-import type { MockApplicantBookPosting } from "@/lib/mockAuth";
-import ShippingAddressPanel from "@/components/ShippingAddressPanel";
+import ShippingAddressPanel, {
+  type ShippingAddress,
+} from "@/components/ShippingAddressPanel";
+
+export type PostingBookView = {
+  bookTitle?: string;
+  shipping?: ShippingAddress | null;
+};
 
 export type PostingAddressSectionProps = {
-  book: MockApplicantBookPosting;
+  book: PostingBookView;
   /** Shared entry reference shown with the address / QR. */
   reference?: string;
   qrDataUrl?: string;

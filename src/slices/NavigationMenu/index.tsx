@@ -153,7 +153,7 @@ export default function NavigationMenu({
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-50 h-[72px] max-[1059px]:h-16 flex items-center border-b bg-gradient-to-r from-[#451E10] via-[#7a3520] to-[#451E10] backdrop-blur-sm">
-        <div className="w-full max-w-6xl mx-auto px-6 flex items-center justify-between gap-8">
+        <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-8">
           <Link
             href="/"
             onClick={goToHomeTop}

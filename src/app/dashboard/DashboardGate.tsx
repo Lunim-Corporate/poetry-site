@@ -227,15 +227,19 @@ export default function DashboardGate({
 
   if (role === "ENTRANT" && entrantData) {
     return (
-      <ApplicantDashboard
-        data={entrantData}
-        onSignOut={handleSignOut}
-      />
+      <section className="py-10 md:py-12 font-sans">
+        <div className="max-w-5xl mx-auto px-6">
+          <ApplicantDashboard
+            data={entrantData}
+            onSignOut={handleSignOut}
+          />
+        </div>
+      </section>
     );
   }
 
   return (
-    <section className="py-12">
+    <section className="py-12 font-sans">
       <div className="mx-auto max-w-2xl px-6">
         <div className="rounded-xl border border-slate-200 bg-white p-8">
           <h1 className="text-2xl font-bold text-slate-900">

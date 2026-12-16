@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
+import { getCurrentCompetition } from "@/lib/competition";
+import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
 import { prisma } from "@/lib/prisma";
 import { getEntrantSubmissions } from "@/lib/queries/entrant";
 
@@ -11,10 +13,16 @@ import DashboardSessionProvider from "./DashboardSessionProvider";
 
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
 
-export const metadata: Metadata = {
-  title: "Your dashboard",
-  description: "Track your Maya Poetry Book Awards entry.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const competition = await getCurrentCompetition();
+  const competitionName =
+    competition?.name?.trim() || "Maya Poetry Book Awards";
+
+  return {
+    title: "Your Dashboard",
+    description: `Track your ${competitionName} entry.`,
+  };
+}
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -42,28 +50,44 @@ export default async function DashboardPage() {
   let entrantData: EntrantDashboardData | null = null;
 
   if (user.role === "ENTRANT") {
-    const submissions = await getEntrantSubmissions(user.id);
+    const [submissions, competition] = await Promise.all([
+      getEntrantSubmissions(user.id),
+      getCurrentCompetition(),
+    ]);
 
     entrantData = {
       name: user.name,
       email: user.email,
-      submissions: submissions.map((submission) => ({
-        id: submission.id,
-        title: submission.title,
-        createdAt: submission.createdAt.toISOString(),
-        competition: {
-          id: submission.competition.id,
-          name: submission.competition.name,
-        },
-        books: submission.books.map((book) => ({
-          id: book.id,
-          reference: book.reference,
-          title: book.title,
-          status: book.status,
-          qrCodeUrl: book.qrCodeUrl,
-          prize: book.prize,
-        })),
-      })),
+      competitionName:
+        competition?.name?.trim() || "Maya Poetry Book Awards",
+      submissions: submissions.map((submission) => {
+        const shipping =
+          submission.assignedJudge
+            ? formatJudgeShippingAddress(
+                submission.assignedJudge.user.name,
+                submission.assignedJudge.address
+              )
+            : null;
+
+        return {
+          id: submission.id,
+          title: submission.title,
+          createdAt: submission.createdAt.toISOString(),
+          competition: {
+            id: submission.competition.id,
+            name: submission.competition.name,
+          },
+          shipping,
+          books: submission.books.map((book) => ({
+            id: book.id,
+            reference: book.reference,
+            title: book.title,
+            status: book.status,
+            qrCodeUrl: book.qrCodeUrl,
+            prize: book.prize,
+          })),
+        };
+      }),
     };
   }
 

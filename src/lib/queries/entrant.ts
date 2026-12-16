@@ -15,6 +15,16 @@ export async function getEntrantSubmissions(entrantId: string) {
           name: true,
         },
       },
+      assignedJudge: {
+        select: {
+          address: true,
+          user: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      },
       books: {
         select: {
           id: true,

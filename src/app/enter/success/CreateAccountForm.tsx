@@ -3,17 +3,16 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signupWithMockCredentials } from "@/lib/mockAuth";
+import { signIn } from "next-auth/react";
 
 type CreateAccountFormProps = {
   email: string;
-  /** Optional reference from the success page; falls back to a demo-shaped value. */
-  entryReference?: string;
+  paymentIntentId: string;
 };
 
 export default function CreateAccountForm({
   email,
-  entryReference = "MAYA-2026-A1B2C3D4",
+  paymentIntentId,
 }: CreateAccountFormProps) {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -24,22 +23,56 @@ export default function CreateAccountForm({
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Please choose a password with at least 8 characters.");
+    if (password.length < 12) {
+      setError("Please choose a password with at least 12 characters.");
       return;
     }
 
     setSubmitting(true);
     try {
-      // PROTOTYPE-ONLY: mock auth — see src/lib/mockAuth.ts
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      const result = signupWithMockCredentials(email, password, entryReference);
-      if (!result.ok) {
-        setError(result.error);
+      const response = await fetch("/api/auth/claim-ghost", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentIntentId,
+          password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const firstError = result.errors
+          ? Object.values(result.errors)
+              .flat()
+              .find((message) => typeof message === "string")
+          : null;
+
+        setError(
+          typeof firstError === "string"
+            ? firstError
+            : result.message || "Unable to create your account."
+        );
         setSubmitting(false);
         return;
       }
+
+      const signInResult = await signIn("credentials", {
+        email: email.trim().toLowerCase(),
+        password,
+        redirect: false,
+      });
+
+      if (!signInResult || signInResult.error) {
+        setError(
+          "Account created, but we couldn’t sign you in automatically. Please log in from My Account."
+        );
+        setSubmitting(false);
+        return;
+      }
+
       router.push("/dashboard");
+      router.refresh();
     } catch {
       setError("Something went wrong creating your account. Please try again.");
       setSubmitting(false);
@@ -80,10 +113,13 @@ export default function CreateAccountForm({
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
             required
-            minLength={8}
-            placeholder="Choose a password"
+            minLength={12}
+            placeholder="Choose a password (minimum 12 characters)"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]"
           />
+          <p className="mt-1.5 text-sm text-slate-500">
+            Use at least 12 characters.
+          </p>
         </div>
 
         {error && (

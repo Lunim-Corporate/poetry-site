@@ -849,7 +849,7 @@ if (!authorised) {
           {checkout.user.isGhost && (
             <CreateAccountForm
               email={entrantEmail}
-              entryReference={reference}
+              paymentIntentId={intentId}
             />
           )}
         </div>
