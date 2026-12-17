@@ -4,11 +4,9 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { PrismicRichText, PrismicText } from "@prismicio/react";
-import type { EnterPageSettings, ListingSliceData } from "@/types";
+import type { ListingSliceData } from "@/types";
 import {
   WIZARD_STEPS,
-  DEFAULT_PRICE_SINGLE,
-  DEFAULT_PRICE_MULTIPLE,
   ENTER_MAIN_NAV_EVENT,
   ENTER_MAIN_NAV_STORAGE_KEY,
   ENTER_MAIN_NAV_RULES_EVENT,
@@ -126,7 +124,8 @@ type AuthenticatedEntrant = {
 export default function EnterPageClient({
   competitionClosed,
   competitionClosedMessage,
-  settings,
+  priceSingleBook,
+  priceMultipleBooks,
   rulesItems,
   rulesCopy,
   rulesTitle,
@@ -134,7 +133,8 @@ export default function EnterPageClient({
 }: {
   competitionClosed: boolean;
   competitionClosedMessage: string;
-  settings: EnterPageSettings;
+  priceSingleBook: number | null;
+  priceMultipleBooks: number | null;
   rulesItems?: ListingSliceData["primary"]["items"];
   rulesCopy?: ListingSliceData["primary"]["copy"];
   rulesTitle?: ListingSliceData["primary"]["title"];
@@ -287,8 +287,8 @@ export default function EnterPageClient({
     scrollToStepperTop();
   }, [currentStep]);
 
-  const priceSingle = settings.price_single_book ?? DEFAULT_PRICE_SINGLE;
-  const priceMultiple = settings.price_multiple_books ?? DEFAULT_PRICE_MULTIPLE;
+  const priceSingle = priceSingleBook ?? 0;
+  const priceMultiple = priceMultipleBooks ?? 0;
   const bookPrices = buildBookPrices(priceSingle, priceMultiple);
   const action = isMobile ? "tap" : "click";
 

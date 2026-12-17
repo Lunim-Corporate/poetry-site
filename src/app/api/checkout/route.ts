@@ -5,13 +5,9 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { createClient } from "@/prismicio";
-import {
-  DEFAULT_PRICE_SINGLE,
-  DEFAULT_PRICE_MULTIPLE,
-  isCompetitionClosed,
-} from "@/app/enter/constants";
+import { isCompetitionClosed } from "@/app/enter/constants";
 import { getCurrentCompetition } from "@/lib/competition";
+import { getCompetitionEntryPrices } from "@/lib/entryPrices";
 import { upsertIncompleteEntry } from "@/lib/googleSheets";
 import { createGuestCheckoutAccess, getCheckoutAccessCookieName, getCheckoutAccessCookieOptions,} from "@/lib/checkoutAccess";
 
@@ -90,21 +86,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Retrieve pricing from Prismic
-    const client = createClient();
-    const doc = await client.getSingle("enter_page").catch(() => null);
-
-    const data = (doc?.data ?? {}) as Record<string, unknown>;
-
-    const priceSingle = data.price_single_book ?? DEFAULT_PRICE_SINGLE;
-
-    const priceMultiple = data.price_multiple_books ?? DEFAULT_PRICE_MULTIPLE;
+    // 3. Retrieve pricing from entry_prices for the current date
+    const entryPrices = await getCompetitionEntryPrices(competition.id);
 
     if (
-      typeof priceSingle !== "number" ||
-      typeof priceMultiple !== "number" ||
-      !Number.isFinite(priceSingle) ||
-      !Number.isFinite(priceMultiple)
+      !entryPrices ||
+      !Number.isFinite(entryPrices.priceSingleBook) ||
+      !Number.isFinite(entryPrices.priceMultipleBooks) ||
+      entryPrices.priceSingleBook <= 0 ||
+      entryPrices.priceMultipleBooks <= 0
     ) {
       return NextResponse.json(
         { error: "Invalid competition pricing." },
@@ -112,7 +102,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const totalGBP = calculateTotal(bookCount, priceSingle, priceMultiple);
+    const totalGBP = calculateTotal(
+      bookCount,
+      entryPrices.priceSingleBook,
+      entryPrices.priceMultipleBooks
+    );
 
     const amountPence = Math.round(totalGBP * 100);
 

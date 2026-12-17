@@ -98,6 +98,3 @@ export const DEFAULT_SHIPPING = {
   postcode: "CF37 4DF",
   country: "United Kingdom",
 };
-
-export const DEFAULT_PRICE_SINGLE = 40;
-export const DEFAULT_PRICE_MULTIPLE = 35;

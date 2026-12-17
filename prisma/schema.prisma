@@ -188,8 +188,33 @@ model Competition {
 
   submissions Submission[]
   checkouts   Checkout[]
+  entryPrices EntryPrice[]
 
   @@map("competitions")
+}
+
+// -------------------------------------
+// ENTRY PRICE
+// -------------------------------------
+
+model EntryPrice {
+  id                 String    @id @default(uuid()) @db.Uuid
+  competitionId      String    @map("competition_id") @db.Uuid
+  name               String    @db.VarChar(100)
+  priceSingleBook    Decimal   @map("price_single_book") @db.Decimal(10, 2)
+  priceMultipleBooks Decimal   @map("price_multiple_books") @db.Decimal(10, 2)
+  fromDate           DateTime? @map("from_date") @db.Date
+  toDate             DateTime? @map("to_date") @db.Date
+  /// Used when the current date matches no dated price window.
+  isDefault          Boolean   @default(false) @map("is_default")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  competition Competition @relation(fields: [competitionId], references: [id])
+
+  @@unique([competitionId, name])
+  @@index([competitionId])
+  @@map("entry_prices")
 }
 
 // -------------------------------------

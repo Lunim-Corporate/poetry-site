@@ -34,57 +34,6 @@
         }
       }
     },
-    "Entry Settings": {
-      "price_single_book": {
-        "type": "Number",
-        "config": {
-          "label": "Price per book (single entry)",
-          "placeholder": "40"
-        }
-      },
-      "price_multiple_books": {
-        "type": "Number",
-        "config": {
-          "label": "Price per book (2+ entries)",
-          "placeholder": "35"
-        }
-      },
-      "shipping_name": {
-        "type": "Text",
-        "config": {
-          "label": "Shipping Address - Name",
-          "placeholder": ""
-        }
-      },
-      "shipping_street": {
-        "type": "Text",
-        "config": {
-          "label": "Shipping Address - Street",
-          "placeholder": ""
-        }
-      },
-      "shipping_town": {
-        "type": "Text",
-        "config": {
-          "label": "Shipping Address - Town",
-          "placeholder": ""
-        }
-      },
-      "shipping_postcode": {
-        "type": "Text",
-        "config": {
-          "label": "Shipping Address - Postcode",
-          "placeholder": ""
-        }
-      },
-      "shipping_country": {
-        "type": "Text",
-        "config": {
-          "label": "Shipping Address - Country",
-          "placeholder": ""
-        }
-      }
-    },
     "SEO & Metadata": {
       "meta_title": {
         "type": "Text",

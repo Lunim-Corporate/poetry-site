@@ -9,7 +9,6 @@ import { generateMetaDataInfo } from "@/utils/generateMetaDataInfo";
 import type {
   PrismicMetaFields,
   PrismicSlice,
-  EnterPageSettings,
   ListingSliceData,
 } from "@/types";
 import EnterPageClient from "./EnterPageClient";
@@ -18,6 +17,7 @@ import {
   isCompetitionClosed,
 } from "./constants";
 import { getCurrentCompetition } from "@/lib/competition";
+import { getCompetitionEntryPrices } from "@/lib/entryPrices";
 
 export const revalidate = 60;
 
@@ -42,6 +42,10 @@ export default async function EnterPage() {
     ? getCompetitionClosedMessage(competition.startDate, competition.endDate)
     : "The competition is now closed.";
 
+  const entryPrices = competition
+    ? await getCompetitionEntryPrices(competition.id)
+    : null;
+
   const heroSliceType = competitionClosed
     ? "closed_hero"
     : "hero";
@@ -60,16 +64,6 @@ export default async function EnterPage() {
   const rulesTitle = rulesSlice?.primary?.title;
   const rulesCopy = rulesSlice?.primary?.copy;
 
-  const settings: EnterPageSettings = {
-    price_single_book: data.price_single_book as number | undefined,
-    price_multiple_books: data.price_multiple_books as number | undefined,
-    shipping_name: data.shipping_name as string | undefined,
-    shipping_street: data.shipping_street as string | undefined,
-    shipping_town: data.shipping_town as string | undefined,
-    shipping_postcode: data.shipping_postcode as string | undefined,
-    shipping_country: data.shipping_country as string | undefined,
-  };
-
   return (
     <>
       {hero.length > 0 && (
@@ -79,7 +73,8 @@ export default async function EnterPage() {
       <EnterPageClient
         competitionClosed={competitionClosed}
         competitionClosedMessage={competitionClosedMessage}
-        settings={settings}
+        priceSingleBook={entryPrices?.priceSingleBook ?? null}
+        priceMultipleBooks={entryPrices?.priceMultipleBooks ?? null}
         rulesTitle={rulesTitle}
         rulesItems={rulesItems}
         rulesCopy={rulesCopy}

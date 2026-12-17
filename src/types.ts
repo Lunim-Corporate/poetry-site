@@ -248,16 +248,6 @@ export interface AboutSectionSliceData extends PrismicSlice {
 // Enter Page — document-level fields (not slices)
 // ---------------------------------------------------------------------------
 
-export interface EnterPageSettings {
-  price_single_book?: number;
-  price_multiple_books?: number;
-  shipping_name?: string;
-  shipping_street?: string;
-  shipping_town?: string;
-  shipping_postcode?: string;
-  shipping_country?: string;
-}
-
 // ---------------------------------------------------------------------------
 // Past Winners Year — document-level fields (not slices)
 // ---------------------------------------------------------------------------

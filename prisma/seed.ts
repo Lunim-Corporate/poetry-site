@@ -115,6 +115,70 @@ async function main() {
     },
   });
 
+  // Entry price windows. Multi-book = single × (35/40), matching Standard £40 / £35.
+  // Final to_date uses 30 Jun — June has no 31st.
+  const MULTI_BOOK_RATIO = 35 / 40;
+  const entryPrices = [
+    {
+      name: "Super Early",
+      priceSingleBook: 30,
+      fromDate: new Date("2027-01-04"),
+      toDate: new Date("2027-01-31"),
+      isDefault: false,
+    },
+    {
+      name: "Early Bird",
+      priceSingleBook: 35,
+      fromDate: new Date("2027-02-01"),
+      toDate: new Date("2027-03-31"),
+      isDefault: false,
+    },
+    {
+      name: "Standard",
+      priceSingleBook: 40,
+      fromDate: new Date("2027-04-01"),
+      toDate: new Date("2027-05-31"),
+      isDefault: true,
+    },
+    {
+      name: "Final",
+      priceSingleBook: 45,
+      fromDate: new Date("2027-06-01"),
+      toDate: new Date("2027-06-30"),
+      isDefault: false,
+    },
+  ] as const;
+
+  for (const price of entryPrices) {
+    const priceMultipleBooks = Math.round(
+      price.priceSingleBook * MULTI_BOOK_RATIO
+    );
+    await prisma.entryPrice.upsert({
+      where: {
+        competitionId_name: {
+          competitionId: competition.id,
+          name: price.name,
+        },
+      },
+      update: {
+        priceSingleBook: price.priceSingleBook,
+        priceMultipleBooks,
+        fromDate: price.fromDate,
+        toDate: price.toDate,
+        isDefault: price.isDefault,
+      },
+      create: {
+        competitionId: competition.id,
+        name: price.name,
+        priceSingleBook: price.priceSingleBook,
+        priceMultipleBooks,
+        fromDate: price.fromDate,
+        toDate: price.toDate,
+        isDefault: price.isDefault,
+      },
+    });
+  }
+
   const prizes = [
     {
       name: "First Prize",
