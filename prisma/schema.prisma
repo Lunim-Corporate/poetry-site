@@ -296,7 +296,7 @@ model Judgement {
 model Prize {
   id           String   @id @default(uuid()) @db.Uuid
   name         String   @unique @db.VarChar(50)
-  description  String?  @db.Text
+  quantity     Int      @default(1)
   displayOrder Int      @map("display_order")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

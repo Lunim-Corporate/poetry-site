@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "prizes" ADD COLUMN "quantity" INTEGER NOT NULL DEFAULT 1;

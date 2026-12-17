@@ -54,19 +54,34 @@ async function main() {
 
   const prizes = [
     {
-      name: "Winner",
-      description: "Overall winner of the competition.",
+      name: "First Prize",
+      quantity: 1,
       displayOrder: 1,
     },
     {
-      name: "Runner-up",
-      description: "Second place.",
+      name: "Second Prize",
+      quantity: 1,
       displayOrder: 2,
     },
     {
-      name: "Third place",
-      description: "Third place.",
+      name: "Third Prize",
+      quantity: 1,
       displayOrder: 3,
+    },
+    {
+      name: "Runners Up",
+      quantity: 5,
+      displayOrder: 4,
+    },
+    {
+      name: "Shortlist",
+      quantity: 10,
+      displayOrder: 5,
+    },
+    {
+      name: "Longlist",
+      quantity: 25,
+      displayOrder: 6,
     },
   ];
 
@@ -74,7 +89,7 @@ async function main() {
     await prisma.prize.upsert({
       where: { name: prize.name },
       update: {
-        description: prize.description,
+        quantity: prize.quantity,
         displayOrder: prize.displayOrder,
       },
       create: prize,
