@@ -5,6 +5,14 @@ const prisma = new PrismaClient();
 
 const DEMO_PASSWORD = "password123";
 
+/** Submission createdAt values spaced one calendar day apart (oldest first). */
+function submissionDateAtIndex(index: number): Date {
+  const date = new Date();
+  date.setUTCHours(12, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() - index);
+  return date;
+}
+
 async function upsertUser(input: {
   email: string;
   name: string;
@@ -174,6 +182,9 @@ async function main() {
   }
 
   const filterJudgeAProfileId = filterJudgeProfiles[0]?.profileId;
+  const filterJudgeBProfileId = filterJudgeProfiles[1]?.profileId;
+
+  let submissionDateIndex = 0;
 
   const entrant = await upsertUser({
     email: "entrant@example.com",
@@ -183,6 +194,7 @@ async function main() {
     passwordHash,
   });
 
+  const demoReceivedAt = submissionDateAtIndex(submissionDateIndex++);
   const existingSubmission = await prisma.submission.findFirst({
     where: {
       competitionId: competition.id,
@@ -199,19 +211,29 @@ async function main() {
         entrantId: entrant.id,
         reference: "DEMO-0001",
         assignedJudgeId: filterJudgeAProfileId,
+        createdAt: demoReceivedAt,
         books: {
           create: {
             reference: "1",
             title: "Riverlight",
             status: "SUBMITTED",
+            createdAt: demoReceivedAt,
           },
         },
       },
     });
-  } else if (filterJudgeAProfileId && !existingSubmission.assignedJudgeId) {
+  } else {
     await prisma.submission.update({
       where: { id: existingSubmission.id },
-      data: { assignedJudgeId: filterJudgeAProfileId },
+      data: {
+        assignedJudgeId:
+          existingSubmission.assignedJudgeId ?? filterJudgeAProfileId,
+        createdAt: demoReceivedAt,
+      },
+    });
+    await prisma.book.updateMany({
+      where: { submissionId: existingSubmission.id },
+      data: { createdAt: demoReceivedAt },
     });
   }
 
@@ -304,25 +326,28 @@ async function main() {
         passwordHash,
       });
 
+      const receivedAt = submissionDateAtIndex(submissionDateIndex++);
+
       const existing = await prisma.submission.findUnique({
         where: { reference: entry.reference },
         include: { books: true },
       });
 
       if (existing) {
-        if (existing.assignedJudgeId !== filterJudgeAProfileId) {
-          await prisma.submission.update({
-            where: { id: existing.id },
-            data: { assignedJudgeId: filterJudgeAProfileId },
-          });
-        }
+        await prisma.submission.update({
+          where: { id: existing.id },
+          data: {
+            assignedJudgeId: filterJudgeAProfileId,
+            createdAt: receivedAt,
+          },
+        });
+        await prisma.book.updateMany({
+          where: { submissionId: existing.id },
+          data: { createdAt: receivedAt },
+        });
         bookCount += existing.books.length;
         continue;
       }
-
-      // Backdate so SUB_RECEIVED books show as "In judging" on the dashboard.
-      const receivedAt = new Date();
-      receivedAt.setUTCDate(receivedAt.getUTCDate() - 21);
 
       const submission = await prisma.submission.create({
         data: {
@@ -348,6 +373,86 @@ async function main() {
 
     console.log(
       `  sub-judge A queue: ${bookCount} books across ${subJudgeQueue.length} entries`
+    );
+  }
+
+  // Test queue for filter judge B — 15 SUBMITTED books, one per submission.
+  const subJudgeBQueue = [
+    { reference: "TEST-B-2026-01", applicantName: "Test Entrant B01", bookTitle: "Amber Signal" },
+    { reference: "TEST-B-2026-02", applicantName: "Test Entrant B02", bookTitle: "Blue Ledger" },
+    { reference: "TEST-B-2026-03", applicantName: "Test Entrant B03", bookTitle: "Cedar Notes" },
+    { reference: "TEST-B-2026-04", applicantName: "Test Entrant B04", bookTitle: "Driftwood Choir" },
+    { reference: "TEST-B-2026-05", applicantName: "Test Entrant B05", bookTitle: "Ember Index" },
+    { reference: "TEST-B-2026-06", applicantName: "Test Entrant B06", bookTitle: "Fogbound Atlas" },
+    { reference: "TEST-B-2026-07", applicantName: "Test Entrant B07", bookTitle: "Glass Meridian" },
+    { reference: "TEST-B-2026-08", applicantName: "Test Entrant B08", bookTitle: "Harbor Sketch" },
+    { reference: "TEST-B-2026-09", applicantName: "Test Entrant B09", bookTitle: "Iron Orchard" },
+    { reference: "TEST-B-2026-10", applicantName: "Test Entrant B10", bookTitle: "Juniper Draft" },
+    { reference: "TEST-B-2026-11", applicantName: "Test Entrant B11", bookTitle: "Kiln Songs" },
+    { reference: "TEST-B-2026-12", applicantName: "Test Entrant B12", bookTitle: "Linen Horizon" },
+    { reference: "TEST-B-2026-13", applicantName: "Test Entrant B13", bookTitle: "Marble Current" },
+    { reference: "TEST-B-2026-14", applicantName: "Test Entrant B14", bookTitle: "Night Orchard" },
+    { reference: "TEST-B-2026-15", applicantName: "Test Entrant B15", bookTitle: "Oxide Hymn" },
+  ];
+
+  if (filterJudgeBProfileId) {
+    let bookCount = 0;
+
+    for (const [index, entry] of subJudgeBQueue.entries()) {
+      const queueEntrant = await upsertUser({
+        email: `test-b-entrant-${String(index + 1).padStart(2, "0")}@example.com`,
+        name: entry.applicantName,
+        role: "ENTRANT",
+        passwordHash,
+      });
+
+      const receivedAt = submissionDateAtIndex(submissionDateIndex++);
+
+      const existing = await prisma.submission.findUnique({
+        where: { reference: entry.reference },
+        include: { books: true },
+      });
+
+      if (existing) {
+        await prisma.submission.update({
+          where: { id: existing.id },
+          data: {
+            assignedJudgeId: filterJudgeBProfileId,
+            createdAt: receivedAt,
+          },
+        });
+        await prisma.book.updateMany({
+          where: { submissionId: existing.id },
+          data: { status: "SUBMITTED", createdAt: receivedAt },
+        });
+        bookCount += existing.books.length;
+        continue;
+      }
+
+      const submission = await prisma.submission.create({
+        data: {
+          competitionId: competition.id,
+          entrantId: queueEntrant.id,
+          reference: entry.reference,
+          assignedJudgeId: filterJudgeBProfileId,
+          createdAt: receivedAt,
+          books: {
+            create: {
+              reference: "1",
+              title: entry.bookTitle,
+              status: "SUBMITTED",
+              createdAt: receivedAt,
+            },
+          },
+        },
+        include: { books: true },
+      });
+
+      bookCount += submission.books.length;
+    }
+
+    console.log(
+      `  sub-judge B queue: ${bookCount} books across ${subJudgeBQueue.length} entries`
     );
   }
 
