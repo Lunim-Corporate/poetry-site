@@ -46,6 +46,7 @@ enum FulfillmentStatus {
 enum SelectionStatus {
   FORWARDED
   POSTED
+  FINALISED
 }
 
 // -------------------------------------
@@ -242,7 +243,7 @@ model Book {
 }
 
 // -------------------------------------
-// SELECTION (sub-judge shortlist parcel)
+// SELECTION (filter-judge parcel, or main-judge finalisation)
 // -------------------------------------
 
 model Selection {
@@ -294,14 +295,19 @@ model Judgement {
 // -------------------------------------
 
 model Prize {
-  id           String   @id @default(uuid()) @db.Uuid
-  name         String   @unique @db.VarChar(50)
-  quantity     Int      @default(1)
-  displayOrder Int      @map("display_order")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @unique @db.VarChar(50)
+  quantity      Int      @default(1)
+  displayOrder  Int      @map("display_order")
+  /** When set, awards also consume a slot of each ancestor (e.g. First ⊂ Shortlist ⊂ Longlist). */
+  parentPrizeId String?  @map("parent_prize_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  judgements Judgement[]
+  parentPrize Prize?  @relation("PrizeNest", fields: [parentPrizeId], references: [id], onDelete: Restrict)
+  childPrizes Prize[] @relation("PrizeNest")
+  judgements  Judgement[]
 
+  @@index([parentPrizeId])
   @@map("prizes")
 }

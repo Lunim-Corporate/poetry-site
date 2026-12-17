@@ -2,10 +2,6 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  LONGLIST_CAP,
-  PRIZE_CAP,
-  SHORTLIST_CAP,
-  countPlacementMembership,
   getMockHeadJudgeState,
   isPrizePlacement,
   persistMockHeadJudgeState,
@@ -15,13 +11,10 @@ import {
 } from "@/lib/mockHeadJudgeData";
 import {
   MOCK_ORGANISER_ENTRIES,
-  isAdvancedToHeadJudge,
-  totalPaymentsCollectedGBP,
   type MockOrganiserEntry,
 } from "@/lib/mockOrganiserData";
 import JudgingEntriesTable, {
   formatDate,
-  formatGBP,
   type JudgingTableRow,
 } from "@/components/JudgingEntriesTable";
 import {
@@ -29,11 +22,20 @@ import {
   bulkMainJudgePrize,
   bulkMainJudgeReject,
   bulkMainJudgeReset,
+  finaliseMainJudgePlacements,
   saveMainJudgeReview,
   setMainJudgePrize,
   setMainJudgeReceived,
   setMainJudgeRejected,
 } from "@/app/dashboard/judge-actions";
+import {
+  countAwardsByPrizeId,
+  countFinalisePlacements,
+  expandPlacementFilterPrizeIds,
+  isPrizeAtCapacity,
+  prizeDisplayCounts,
+  totalPlacementSlots,
+} from "@/lib/prizeCapacity";
 import type {
   JudgeDashboardBook,
   JudgeDashboardData,
@@ -46,6 +48,8 @@ type JudgeDashboardProps = {
   userEmail: string;
   data: JudgeDashboardData;
   onSignOut: () => void;
+  /** Hide title / sign-out chrome when embedded in the admin view switcher. */
+  hideHeader?: boolean;
 };
 
 type PendingPrizeReplace = {
@@ -184,9 +188,38 @@ function formatEntryReference(
   return `${submissionReference}-${padded}`;
 }
 
+function finalisedStatusGroup(book: JudgeDashboardBook): 0 | 1 | 2 {
+  if (book.status === "PRIZEWINNER") return 0;
+  if (book.status === "SUB_REJECTED") return 2;
+  return 1;
+}
+
+function compareFinalisedBooks(
+  a: JudgeDashboardBook,
+  b: JudgeDashboardBook,
+  prizeDisplayOrderById: Map<string, number>
+): number {
+  const groupA = finalisedStatusGroup(a);
+  const groupB = finalisedStatusGroup(b);
+  if (groupA !== groupB) return groupA - groupB;
+
+  if (groupA === 0) {
+    const orderA =
+      a.prizeId != null ? (prizeDisplayOrderById.get(a.prizeId) ?? 0) : 0;
+    const orderB =
+      b.prizeId != null ? (prizeDisplayOrderById.get(b.prizeId) ?? 0) : 0;
+    if (orderA !== orderB) return orderA - orderB;
+  }
+
+  return a.bookTitle.localeCompare(b.bookTitle, undefined, {
+    sensitivity: "base",
+  });
+}
+
 function bookToRow(
   book: JudgeDashboardBook,
-  prizeNameById: Map<string, string>
+  prizeNameById: Map<string, string>,
+  prizeDisplayOrderById: Map<string, number>
 ): JudgingTableRow {
   const prizeName = book.prizeId
     ? prizeNameById.get(book.prizeId) ?? null
@@ -208,6 +241,11 @@ function bookToRow(
       : book.status === "SUB_REJECTED"
         ? 2
         : 1,
+    prizeDisplayOrder:
+      book.prizeId != null
+        ? (prizeDisplayOrderById.get(book.prizeId) ?? 0)
+        : null,
+    judgementSelected: book.selected,
   };
 }
 
@@ -240,6 +278,7 @@ export default function JudgeDashboard({
   userEmail,
   data,
   onSignOut,
+  hideHeader = false,
 }: JudgeDashboardProps) {
   const title = "Dashboard";
   const [loading, setLoading] = useState(true);
@@ -250,9 +289,15 @@ export default function JudgeDashboard({
   const [placements, setPlacements] = useState<Record<string, HeadJudgePlacement>>({});
   const [receivedIds, setReceivedIds] = useState<Set<string>>(new Set());
   const [headNotes, setHeadNotes] = useState<Record<string, string>>({});
-  const [finalized, setFinalized] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [confirmFinalizeOpen, setConfirmFinalizeOpen] = useState(false);
+  const [finalized, setFinalized] = useState(data.finalized);
+  const [incompletePlacementsOpen, setIncompletePlacementsOpen] =
+    useState(false);
+  const [confirmFinaliseOpen, setConfirmFinaliseOpen] = useState(false);
+  const [finalisePending, setFinalisePending] = useState(false);
+  const [reorderLockedOpen, setReorderLockedOpen] = useState(false);
+  const [actionsLockedKind, setActionsLockedKind] = useState<
+    "button" | "control" | null
+  >(null);
   const [pendingPrizeReplace, setPendingPrizeReplace] =
     useState<PendingPrizeReplace | null>(null);
   const [capWarning, setCapWarning] = useState<string | null>(null);
@@ -272,12 +317,12 @@ export default function JudgeDashboard({
 
   const allEntries = MOCK_ORGANISER_ENTRIES;
   const prizes = data.prizes;
-  const advancedEntries = useMemo(
-    () => allEntries.filter(isAdvancedToHeadJudge),
-    [allEntries]
-  );
   const subJudges = data.subJudges;
   const allBooks = data.books;
+
+  useEffect(() => {
+    setFinalized(data.finalized);
+  }, [data.finalized]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -285,7 +330,6 @@ export default function JudgeDashboard({
       setPlacements(saved.placements);
       setReceivedIds(new Set(saved.receivedIds));
       setHeadNotes(saved.headNotes);
-      setFinalized(saved.finalized);
       setLoading(false);
     }, 450);
     return () => window.clearTimeout(timer);
@@ -295,36 +339,40 @@ export default function JudgeDashboard({
     if (loading) return;
     persistMockHeadJudgeState({
       placements,
-      finalized,
+      finalized: data.finalized,
       receivedIds: Array.from(receivedIds),
       headNotes,
     });
-  }, [placements, finalized, receivedIds, headNotes, loading]);
+  }, [placements, data.finalized, receivedIds, headNotes, loading]);
 
-  const collectedGBP = useMemo(
-    () => totalPaymentsCollectedGBP(allEntries),
-    [allEntries]
+  const awardedByPrizeId = useMemo(
+    () => countAwardsByPrizeId(allBooks.map((book) => book.prizeId)),
+    [allBooks]
   );
-
-  const membership = useMemo(
-    () => countPlacementMembership(placements),
-    [placements]
+  const placementsAdded = countFinalisePlacements(
+    allBooks.map((book) => book.prizeId),
+    prizes
   );
-
-  const submittedCount = subJudges.filter(
-    (j) => j.status === "selected" || j.status === "posted"
-  ).length;
-  const totalSubJudges = subJudges.length;
-  const allSubmitted = totalSubJudges > 0 && submittedCount === totalSubJudges;
-  const incompleteSubmissions = !allSubmitted;
-  const booksSelectedCount = allBooks.filter((book) => book.inSelection).length;
-  const placedCount = Object.values(placements).filter((p) => p !== "none").length;
+  const totalPlacements = totalPlacementSlots(prizes);
+  const placementsReady =
+    totalPlacements > 0 && placementsAdded >= totalPlacements;
 
   const prizeNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const prize of prizes) map.set(prize.id, prize.name);
     return map;
   }, [prizes]);
+
+  const prizeDisplayOrderById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const prize of prizes) map.set(prize.id, prize.displayOrder);
+    return map;
+  }, [prizes]);
+
+  const placementFilterPrizeIds = useMemo(
+    () => expandPlacementFilterPrizeIds(placementFilter, prizes),
+    [placementFilter, prizes]
+  );
 
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -343,7 +391,7 @@ export default function JudgeDashboard({
       }
 
       if (placementFilter.length > 0) {
-        if (!book.prizeId || !placementFilter.includes(book.prizeId)) {
+        if (!book.prizeId || !placementFilterPrizeIds.has(book.prizeId)) {
           return false;
         }
       }
@@ -357,6 +405,9 @@ export default function JudgeDashboard({
     });
 
     list = [...list].sort((a, b) => {
+      if (finalized) {
+        return compareFinalisedBooks(a, b, prizeDisplayOrderById);
+      }
       const groupA = a.inSelection ? 0 : a.status === "SUB_REJECTED" ? 2 : 1;
       const groupB = b.inSelection ? 0 : b.status === "SUB_REJECTED" ? 2 : 1;
       if (groupA !== groupB) return groupA - groupB;
@@ -371,8 +422,11 @@ export default function JudgeDashboard({
     searchQuery,
     judgeFilter,
     placementFilter,
+    placementFilterPrizeIds,
     statusFilter,
     prizeNameById,
+    prizeDisplayOrderById,
+    finalized,
   ]);
 
   useEffect(() => {
@@ -386,8 +440,11 @@ export default function JudgeDashboard({
   }, [filteredBooks]);
 
   const tableRows = useMemo(
-    () => filteredBooks.map((book) => bookToRow(book, prizeNameById)),
-    [filteredBooks, prizeNameById]
+    () =>
+      filteredBooks.map((book) =>
+        bookToRow(book, prizeNameById, prizeDisplayOrderById)
+      ),
+    [filteredBooks, prizeNameById, prizeDisplayOrderById]
   );
 
   const bookById = useMemo(() => {
@@ -401,25 +458,6 @@ export default function JudgeDashboard({
     for (const e of allEntries) map.set(e.id, e);
     return map;
   }, [allEntries]);
-
-  const placedByTier = useMemo(() => {
-    const groups: Record<
-      Exclude<HeadJudgePlacement, "none">,
-      MockOrganiserEntry[]
-    > = {
-      first_prize: [],
-      second_prize: [],
-      third_prize: [],
-      childrens_prize: [],
-      shortlist: [],
-      longlist: [],
-    };
-    for (const entry of advancedEntries) {
-      const p = placements[entry.id];
-      if (p && p !== "none") groups[p].push(entry);
-    }
-    return groups;
-  }, [advancedEntries, placements]);
 
   function applyPlacement(entryId: string, next: HeadJudgePlacement) {
     setPlacements((prev) => {
@@ -444,12 +482,6 @@ export default function JudgeDashboard({
     if (!pendingPrizeReplace) return;
     applyPlacement(pendingPrizeReplace.entryId, pendingPrizeReplace.prize);
     setPendingPrizeReplace(null);
-  }
-
-  function finalizeResults() {
-    setFinalized(true);
-    setConfirmFinalizeOpen(false);
-    setReviewOpen(false);
   }
 
   function runAction(
@@ -494,7 +526,7 @@ export default function JudgeDashboard({
     key: "reset" | "received" | "reject" | "prize",
     action: (ids: string[]) => Promise<void>
   ) {
-    if (bulkPending || selectedIds.length === 0) return;
+    if (finalized || bulkPending || selectedIds.length === 0) return;
     const ids = [...selectedIds];
     setActionError("");
     runAction(
@@ -638,6 +670,10 @@ export default function JudgeDashboard({
               <button
                 type="button"
                 onClick={() => {
+                  if (finalized) {
+                    setActionsLockedKind("button");
+                    return;
+                  }
                   if (pendingBookIds.has(book.id)) return;
                   runAction(
                     async () => {
@@ -654,28 +690,40 @@ export default function JudgeDashboard({
               </button>
               {mainReceived && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (pendingBookIds.has(book.id)) return;
-                      runAction(
-                        async () => {
-                          await setMainJudgeRejected(book.id, !rejected);
-                        },
-                        { bookId: book.id }
-                      );
-                    }}
-                    disabled={pendingBookIds.has(book.id)}
-                    className={rejectButtonClass}
-                  >
-                    {rejected ? "Rejected" : "Reject"}
-                  </button>
+                  {(!finalized || rejected) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (finalized) {
+                          setActionsLockedKind("button");
+                          return;
+                        }
+                        if (pendingBookIds.has(book.id)) return;
+                        runAction(
+                          async () => {
+                            await setMainJudgeRejected(book.id, !rejected);
+                          },
+                          { bookId: book.id }
+                        );
+                      }}
+                      disabled={pendingBookIds.has(book.id)}
+                      className={rejectButtonClass}
+                    >
+                      {rejected ? "Rejected" : "Reject"}
+                    </button>
+                  )}
                   {!rejected && (
                     <select
                       id={`prize-${book.id}`}
                       value={book.prizeId ?? ""}
                       disabled={pendingBookIds.has(book.id)}
+                      onMouseDown={(e) => {
+                        if (!finalized) return;
+                        e.preventDefault();
+                        setActionsLockedKind("control");
+                      }}
                       onChange={(e) => {
+                        if (finalized) return;
                         const value = e.target.value;
                         runAction(
                           async () => {
@@ -690,12 +738,12 @@ export default function JudgeDashboard({
                     >
                       <option value="">No placement</option>
                       {prizes.map((prize) => {
-                        const awarded = allBooks.filter(
-                          (b) => b.prizeId === prize.id
-                        ).length;
-                        const usedUp =
-                          awarded >= prize.quantity &&
-                          book.prizeId !== prize.id;
+                        const usedUp = isPrizeAtCapacity(
+                          prize,
+                          prizes,
+                          awardedByPrizeId,
+                          { ignorePrizeId: book.prizeId }
+                        );
                         return (
                           <option
                             key={prize.id}
@@ -738,7 +786,7 @@ export default function JudgeDashboard({
                   }))
                 }
                 onBlur={() => {
-                  if (pendingBookIds.has(book.id)) return;
+                  if (finalized || pendingBookIds.has(book.id)) return;
                   const draft = mainReviewDrafts[book.id] ?? book.mainReview;
                   if (draft.trim() === book.mainReview.trim()) return;
                   runAction(
@@ -748,7 +796,7 @@ export default function JudgeDashboard({
                     { bookId: book.id }
                   );
                 }}
-                disabled={pendingBookIds.has(book.id)}
+                disabled={finalized || pendingBookIds.has(book.id)}
                 className={`${textareaClassName} disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed`}
               />
             </div>
@@ -766,28 +814,55 @@ export default function JudgeDashboard({
 
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+      {!hideHeader && (
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="-translate-y-[2px] text-base text-slate-600 font-bold underline hover:no-underline hover:text-slate-600"
+            >
+              Sign out
+            </button>
+          </div>
+          <p className="text-base text-slate-600 mt-1">
+            {userName} · {userEmail}
+          </p>
+        </div>
+      )}
+
+      {!finalized && (
+        <div>
           <button
             type="button"
-            onClick={onSignOut}
-            className="-translate-y-[2px] text-base text-slate-600 font-bold underline hover:no-underline hover:text-slate-600"
+            disabled={finalisePending}
+            aria-disabled={!placementsReady || undefined}
+            onClick={() => {
+              if (!placementsReady) {
+                setIncompletePlacementsOpen(true);
+                return;
+              }
+              setConfirmFinaliseOpen(true);
+            }}
+            className={
+              placementsReady
+                ? "border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:opacity-40 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+                : "border-2 border-slate-300 bg-slate-200 text-slate-600 cursor-pointer font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
+            }
           >
-            Sign out
+            Finalise placements &middot; {placementsAdded}/{totalPlacements}
           </button>
         </div>
-        <p className="text-base text-slate-600 mt-1">
-          {userName} · {userEmail}
-        </p>
-      </div>
+      )}
 
       {finalized && (
         <div
-          className="border-2 border-emerald-400 rounded-xl bg-emerald-50 px-4 py-3 font-medium text-base text-emerald-800"
+          className="border-2 border-emerald-400 rounded-xl bg-emerald-50 px-4 py-3 font-bold text-base text-emerald-800 mb-4"
           role="status"
         >
-          Final results are locked. Placements can no longer be changed.
+          Thank you {userName.trim().split(/\s+/)[0] || userName}, your work
+          here is done.
         </div>
       )}
 
@@ -796,11 +871,6 @@ export default function JudgeDashboard({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Entries</h2>
-            <p className="text-base text-slate-600 mt-0.5">
-              {allBooks.length} {allBooks.length === 1 ? "book" : "books"}{" "}
-              entered. {booksSelectedCount}{" "}
-              {booksSelectedCount === 1 ? "book" : "books"} selected.
-            </p>
           </div>
         </div>
 
@@ -929,10 +999,12 @@ export default function JudgeDashboard({
             aria-label="Placement"
           >
           {prizes.map((prize) => {
-            const awarded = allBooks.filter(
-              (book) => book.prizeId === prize.id
-            ).length;
-            const full = awarded >= prize.quantity;
+            const { current: awarded, max: cap } = prizeDisplayCounts(
+              prize,
+              prizes,
+              awardedByPrizeId
+            );
+            const full = isPrizeAtCapacity(prize, prizes, awardedByPrizeId);
             const partial = awarded > 0 && !full;
             const selected = placementFilter.includes(prize.id);
             const buttonClassName = (() => {
@@ -964,7 +1036,7 @@ export default function JudgeDashboard({
                 }
                 className={buttonClassName}
               >
-                {prize.name} · {awarded}/{prize.quantity}
+                {prize.name} · {awarded}/{cap}
               </button>
             );
           })}
@@ -972,7 +1044,7 @@ export default function JudgeDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 min-h-[2.625rem]">
-          {selectedIds.length > 0 && (
+          {selectedIds.length > 0 && !finalized && (
             <div className="flex flex-wrap gap-2 items-center">
               <button
                 type="button"
@@ -1024,10 +1096,11 @@ export default function JudgeDashboard({
                 >
                   <option value="">Select placement...</option>
                   {prizes.map((prize) => {
-                    const awarded = allBooks.filter(
-                      (book) => book.prizeId === prize.id
-                    ).length;
-                    const usedUp = awarded >= prize.quantity;
+                    const usedUp = isPrizeAtCapacity(
+                      prize,
+                      prizes,
+                      awardedByPrizeId
+                    );
                     return (
                       <option
                         key={prize.id}
@@ -1070,135 +1143,175 @@ export default function JudgeDashboard({
           emptyMessage="No entries match your filters"
           selectedIds={selectedIds}
           onSelectedIdsChange={setSelectedIds}
+          selectionDisabled={finalized}
+          sortLocked={finalized}
+          onSortLockedAttempt={() => setReorderLockedOpen(true)}
           renderExpanded={renderExpanded}
         />
       </div>
 
-      {/* Finalize */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Finalize decisions</h2>
-          <p className="text-base text-slate-600 mt-0.5">
-            {placedCount === 0
-              ? "No placements set yet."
-              : `${placedCount} ${placedCount === 1 ? "entry has" : "entries have"} a placement.`}
-          </p>
-        </div>
-
-        {incompleteSubmissions && !finalized && (
-          <div
-            className="rounded-lg border-2 border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-            role="status"
-          >
-            Finalize is unavailable until all {totalSubJudges} sub-judges have
-            submitted. Deciding on incomplete data risks overlooking strong entries.
-          </div>
-        )}
-
-        {!finalized && (
-          <button
-            type="button"
-            disabled={!allSubmitted || placedCount === 0}
-            onClick={() => setReviewOpen(true)}
-            className="border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
-          >
-            Review and finalize results
-          </button>
-        )}
-      </div>
-
-      {reviewOpen && (
+      {reorderLockedOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setReviewOpen(false)}
-        >
-          <div
-            className="bg-white rounded-xl shadow-lg max-w-lg w-full max-h-[85vh] overflow-y-auto p-6"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="review-results-title"
-          >
-            <h3 id="review-results-title" className="text-lg font-semibold text-slate-900 mb-1">
-              Review placements
-            </h3>
-            <p className="text-base text-slate-600 mb-5">
-              Confirm the placements below before locking in the final results.
-            </p>
-
-            <PlacementGroup title="1st Prize" entries={placedByTier.first_prize} />
-            <PlacementGroup title="2nd Prize" entries={placedByTier.second_prize} />
-            <PlacementGroup title="3rd Prize" entries={placedByTier.third_prize} />
-            <PlacementGroup
-              title="Children's Prize"
-              entries={placedByTier.childrens_prize}
-            />
-            <PlacementGroup
-              title="Shortlist (exact — not also a prize)"
-              entries={placedByTier.shortlist}
-            />
-            <PlacementGroup
-              title="Longlist (exact — not also shortlisted)"
-              entries={placedByTier.longlist}
-            />
-            <p className="text-sm text-slate-600 mb-4">
-              Nested totals: Longlist {membership.longlist}/{LONGLIST_CAP} · Shortlist{" "}
-              {membership.shortlist}/{SHORTLIST_CAP}
-            </p>
-
-            <div className="mt-6 flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setReviewOpen(false);
-                  setConfirmFinalizeOpen(true);
-                }}
-                className="flex-1 border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] text-[#23100A] font-bold py-2.5 px-4 rounded-lg text-base transition-colors"
-              >
-                Continue to confirm
-              </button>
-              <button
-                type="button"
-                onClick={() => setReviewOpen(false)}
-                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
-              >
-                Back
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmFinalizeOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setConfirmFinalizeOpen(false)}
+          onClick={() => setReorderLockedOpen(false)}
         >
           <div
             className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="confirm-finalize-title"
+            aria-labelledby="reorder-locked-title"
           >
-            <h3 id="confirm-finalize-title" className="text-lg font-semibold text-slate-900 mb-2">
-              Are you sure?
+            <h3
+              id="reorder-locked-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              Reorder disabled
             </h3>
             <p className="text-base text-slate-600 leading-relaxed mb-5">
-              This will lock in the final results. Placements won&apos;t be editable
-              afterwards.
+              Now that the placements have been finalised, the order of the
+              books can&apos;t be changed.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
-                onClick={finalizeResults}
-                className="flex-1 border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] text-[#23100A] font-bold py-2.5 px-4 rounded-lg text-base transition-colors"
+                onClick={() => setReorderLockedOpen(false)}
+                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
               >
-                Yes, finalize results
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {actionsLockedKind && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setActionsLockedKind(null)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="actions-locked-title"
+          >
+            <h3
+              id="actions-locked-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              {actionsLockedKind === "control"
+                ? "Control disabled"
+                : "Button disabled"}
+            </h3>
+            <p className="text-base text-slate-600 leading-relaxed mb-5">
+              Now that the placements have been finalised, the status of the
+              books can&apos;t be changed.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => setActionsLockedKind(null)}
+                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {incompletePlacementsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setIncompletePlacementsOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="incomplete-placements-title"
+          >
+            <h3
+              id="incomplete-placements-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              Placements incomplete
+            </h3>
+            <p className="text-base text-slate-600 leading-relaxed mb-5">
+              You need to have assigned all placements before you can finalise
+              them.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => setIncompletePlacementsOpen(false)}
+                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmFinaliseOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setConfirmFinaliseOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-finalise-placements-title"
+          >
+            <h3
+              id="confirm-finalise-placements-title"
+              className="text-lg font-semibold text-slate-900 mb-2"
+            >
+              Finalise your placements?
+            </h3>
+            <p className="text-base text-slate-600 leading-relaxed mb-5">
+              This will lock your placement of {totalPlacements} books to be
+              sent to the competition administrator. You won&apos;t be able to
+              change it afterwards.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                disabled={finalisePending}
+                onClick={() => {
+                  if (finalisePending) return;
+                  setConfirmFinaliseOpen(false);
+                  setFinalisePending(true);
+                  setActionError("");
+                  void finaliseMainJudgePlacements()
+                    .then(() => {
+                      setFinalized(true);
+                    })
+                    .catch((error: unknown) => {
+                      setActionError(
+                        error instanceof Error
+                          ? error.message
+                          : "Something went wrong."
+                      );
+                    })
+                    .finally(() => {
+                      setFinalisePending(false);
+                    });
+                }}
+                className="flex-1 border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:opacity-40 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-4 rounded-lg text-base transition-colors"
+              >
+                Yes, finalise placements
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmFinalizeOpen(false)}
+                disabled={finalisePending}
+                onClick={() => setConfirmFinaliseOpen(false)}
                 className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
               >
                 Cancel
@@ -1250,41 +1363,6 @@ export default function JudgeDashboard({
             </div>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-function PlacementGroup({
-  title,
-  entries,
-}: {
-  title: string;
-  entries: MockOrganiserEntry[];
-}) {
-  return (
-    <div className="mb-4">
-      <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-600 mb-2">
-        {title}
-      </h4>
-      {entries.length === 0 ? (
-        <p className="text-sm text-slate-600 italic">None selected</p>
-      ) : (
-        <ul className="space-y-2">
-          {entries.map((entry) => (
-            <li
-              key={entry.id}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            >
-              <span className="font-semibold text-slate-900">{entry.applicantName}</span>
-              <span className="text-slate-600 mx-1.5">·</span>
-              <span className="italic text-slate-600">{entry.bookTitle}</span>
-              <span className="block text-slate-600 mt-0.5 tracking-wide">
-                {entry.reference}
-              </span>
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );

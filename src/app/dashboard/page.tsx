@@ -13,6 +13,7 @@ import { getSubJudgeDashboardData } from "@/lib/queries/subjudge";
 import DashboardGate from "./DashboardGate";
 import DashboardSessionProvider from "./DashboardSessionProvider";
 
+import type { AdminDashboardViews } from "@/types/admin-dashboard";
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
 import type { JudgeDashboardData } from "@/types/judge-dashboard";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
@@ -54,6 +55,7 @@ export default async function DashboardPage() {
   let entrantData: EntrantDashboardData | null = null;
   let subJudgeData: SubJudgeDashboardData | null = null;
   let judgeData: JudgeDashboardData | null = null;
+  let adminViews: AdminDashboardViews | null = null;
 
   if (user.role === "ENTRANT") {
     const submissions = await getEntrantSubmissions(user.id);
@@ -99,6 +101,44 @@ export default async function DashboardPage() {
     judgeData = await getJudgeDashboardData();
   }
 
+  if (user.role === "ADMIN") {
+    const [mainJudgeUser, filterJudgeUsers] = await Promise.all([
+      prisma.user.findFirst({
+        where: { role: "JUDGE" },
+        select: { name: true, email: true },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.user.findMany({
+        where: { role: "SUBJUDGE" },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    const filterJudges = (
+      await Promise.all(
+        filterJudgeUsers.map(async (filterJudge) => {
+          const data = await getSubJudgeDashboardData(filterJudge.id);
+          if (!data) return null;
+          return {
+            userId: filterJudge.id,
+            name: filterJudge.name,
+            data,
+          };
+        })
+      )
+    ).filter(
+      (view): view is NonNullable<typeof view> => view !== null
+    );
+
+    adminViews = {
+      mainJudge: mainJudgeUser
+        ? { name: mainJudgeUser.name, email: mainJudgeUser.email }
+        : null,
+      filterJudges,
+    };
+  }
+
   return (
     <DashboardSessionProvider>
       <DashboardGate
@@ -108,6 +148,7 @@ export default async function DashboardPage() {
         entrantData={entrantData}
         subJudgeData={subJudgeData}
         judgeData={judgeData}
+        adminViews={adminViews}
       />
     </DashboardSessionProvider>
   );

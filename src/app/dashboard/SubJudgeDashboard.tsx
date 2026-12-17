@@ -32,6 +32,10 @@ type EntriesFilter =
 type SubJudgeDashboardProps = {
   data: SubJudgeDashboardData;
   onSignOut: () => void;
+  /** Hide title / sign-out chrome when embedded in the admin view switcher. */
+  hideHeader?: boolean;
+  /** When set (admin impersonation), server actions act as this filter judge. */
+  actingAsUserId?: string;
 };
 
 const selectClassName =
@@ -101,7 +105,12 @@ function bookToRow(
 export default function SubJudgeDashboard({
   data,
   onSignOut,
+  hideHeader = false,
+  actingAsUserId,
 }: SubJudgeDashboardProps) {
+  const actorOptions = actingAsUserId
+    ? { asJudgeUserId: actingAsUserId }
+    : undefined;
   const {
     books,
     booksPerSelection,
@@ -199,8 +208,6 @@ export default function SubJudgeDashboard({
   );
 
   const shortlistTarget = Math.min(booksPerSelection, books.length);
-
-  const passedCount = passedIds.size;
 
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -328,7 +335,7 @@ export default function SubJudgeDashboard({
 
     runAction(
       async () => {
-        await setSubJudgeReceived(id, !book.received);
+        await setSubJudgeReceived(id, !book.received, actorOptions);
       },
       { bookId: id }
     );
@@ -343,7 +350,7 @@ export default function SubJudgeDashboard({
 
     runAction(
       async () => {
-        await setSubJudgePassed(id, !alreadyPassed);
+        await setSubJudgePassed(id, !alreadyPassed, actorOptions);
       },
       { bookId: id }
     );
@@ -365,8 +372,8 @@ export default function SubJudgeDashboard({
 
     runAction(
       async () => {
-        await saveSubJudgeReview(id, getReviewText(id));
-        await setSubJudgeSelected(id, !alreadyStarred);
+        await saveSubJudgeReview(id, getReviewText(id), actorOptions);
+        await setSubJudgeSelected(id, !alreadyStarred, actorOptions);
       },
       { bookId: id }
     );
@@ -384,7 +391,7 @@ export default function SubJudgeDashboard({
 
     runAction(
       async () => {
-        await saveSubJudgeReview(id, draft);
+        await saveSubJudgeReview(id, draft, actorOptions);
       },
       { bookId: id }
     );
@@ -394,7 +401,7 @@ export default function SubJudgeDashboard({
     setConfirmOpen(false);
     runAction(
       async () => {
-        await submitJudgeSelection();
+        await submitJudgeSelection(actorOptions);
         setEntriesFilter("selected");
       },
       { bulkAction: "submit" }
@@ -409,7 +416,7 @@ export default function SubJudgeDashboard({
     }
     runAction(
       async () => {
-        await markSubJudgeShortlistPosted();
+        await markSubJudgeShortlistPosted(actorOptions);
       },
       { bulkAction: "posted" }
     );
@@ -442,25 +449,25 @@ export default function SubJudgeDashboard({
 
   function bulkReset() {
     runBulkAction("reset", async (ids) => {
-      await bulkSubJudgeReset(ids);
+      await bulkSubJudgeReset(ids, actorOptions);
     });
   }
 
   function bulkMarkReceived() {
     runBulkAction("received", async (ids) => {
-      await bulkSubJudgeMarkReceived(ids);
+      await bulkSubJudgeMarkReceived(ids, actorOptions);
     });
   }
 
   function bulkReject() {
     runBulkAction("reject", async (ids) => {
-      await bulkSubJudgeReject(ids);
+      await bulkSubJudgeReject(ids, actorOptions);
     });
   }
 
   function bulkSelect() {
     runBulkAction("select", async (ids) => {
-      await bulkSubJudgeSelect(ids);
+      await bulkSubJudgeSelect(ids, actorOptions);
     });
   }
 
@@ -648,21 +655,23 @@ export default function SubJudgeDashboard({
 
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="-translate-y-[2px] text-base text-slate-600 font-bold underline hover:no-underline hover:text-slate-600"
-          >
-            Sign out
-          </button>
+      {!hideHeader && (
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="-translate-y-[2px] text-base text-slate-600 font-bold underline hover:no-underline hover:text-slate-600"
+            >
+              Sign out
+            </button>
+          </div>
+          <p className="text-base text-slate-600 mt-1">
+            {data.judgeName} · {data.judgeEmail}
+          </p>
         </div>
-        <p className="text-base text-slate-600 mt-1">
-          {data.judgeName} · {data.judgeEmail}
-        </p>
-      </div>
+      )}
 
       {!submitted && (
         <div>
@@ -684,7 +693,7 @@ export default function SubJudgeDashboard({
                 : "border-2 border-slate-300 bg-slate-200 text-slate-600 cursor-pointer font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
             }
           >
-            Submit selection
+            Submit selection &middot; {starredIds.length}/{booksPerSelection}
           </button>
         </div>
       )}
@@ -740,17 +749,6 @@ export default function SubJudgeDashboard({
         </div>
       )}
 
-      <p className="text-sm text-slate-600">
-        Selection {starredIds.length}/{shortlistTarget || booksPerSelection}
-        {shortlistTarget > 0 &&
-        starredIds.length > 0 &&
-        starredIds.length < shortlistTarget
-          ? ` — select ${shortlistTarget - starredIds.length} more to enable submission`
-          : null}
-        {" · "}
-        {passedCount} of {books.length} books rejected
-      </p>
-
       {actionError && (
         <div
           className="rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
@@ -763,9 +761,6 @@ export default function SubJudgeDashboard({
       <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Entries</h2>
-          <p className="text-base text-slate-600 mt-0.5">
-            Expand a row to mark received, reject, or shortlist.
-          </p>
         </div>
 
         {books.length === 0 ? (
@@ -817,7 +812,7 @@ export default function SubJudgeDashboard({
 
             <div className="flex flex-wrap items-center gap-3 min-h-[2.625rem]">
               {selectedIds.length > 0 && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={bulkReset}
@@ -859,22 +854,28 @@ export default function SubJudgeDashboard({
                     onClick={bulkSelect}
                     disabled={bulkPending}
                     aria-busy={bulkPendingAction === "select"}
-                    className={bulkActionButtonClass}
+                    className={`${bulkActionButtonClass} relative whitespace-nowrap`}
                   >
-                    <BulkControlLabel
-                      pending={bulkPendingAction === "select"}
-                      label={
-                        <>
-                          <Star
-                            className="w-5 h-5"
-                            fill="none"
-                            strokeWidth={2}
-                            aria-hidden
-                          />
-                          Select
-                        </>
-                      }
+                    <Star
+                      className={`w-5 h-5 shrink-0${
+                        bulkPendingAction === "select" ? " invisible" : ""
+                      }`}
+                      fill="none"
+                      strokeWidth={2}
+                      aria-hidden
                     />
+                    <span
+                      className={
+                        bulkPendingAction === "select" ? "invisible" : undefined
+                      }
+                    >
+                      Select
+                    </span>
+                    {bulkPendingAction === "select" && (
+                      <span className="absolute inset-0 flex items-center justify-center">
+                        <BulkControlSpinner />
+                      </span>
+                    )}
                   </button>
                 </div>
               )}

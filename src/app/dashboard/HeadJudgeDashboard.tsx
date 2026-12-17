@@ -551,9 +551,6 @@ export default function HeadJudgeDashboard({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Entries</h2>
-            <p className="text-base text-slate-600 mt-0.5">
-              {allEntries.length} books across the competition
-            </p>
             <p className="text-base font-medium text-slate-800 mt-1.5" role="status">
               {booksReceivedCount} of {advancedEntries.length} advanced books received
             </p>

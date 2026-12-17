@@ -9,6 +9,7 @@ const VALID_PATHS = [
   /^\/$/, // homepage
   /^\/enter(\/success)?\/?$/,
   /^\/dashboard\/?$/,
+  /^\/admin\/?$/,
   /^\/account(\/confirm(\/continue)?)?\/?$/,
   // Legacy confirm path (kept for older emails); prefer /account/confirm
   /^\/confirm-email\/?$/,
@@ -23,6 +24,13 @@ export function proxy(request: NextRequest) {
 
   // Skip static files that slipped past the matcher (e.g. /some-image.png)
   if (/\.\w+$/.test(pathname)) return NextResponse.next();
+
+  // Admin UI is the shared /dashboard route (role-gated).
+  if (pathname === "/admin" || pathname === "/admin/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    return NextResponse.redirect(url);
+  }
 
   if (VALID_PATHS.some((pattern) => pattern.test(pathname))) {
     return NextResponse.next();

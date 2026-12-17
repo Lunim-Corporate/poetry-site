@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 
 import type { Role } from "@prisma/client";
+import type { AdminDashboardViews } from "@/types/admin-dashboard";
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
 import type { JudgeDashboardData } from "@/types/judge-dashboard";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
@@ -20,6 +21,7 @@ type DashboardGateProps = {
   entrantData: EntrantDashboardData | null;
   subJudgeData: SubJudgeDashboardData | null;
   judgeData: JudgeDashboardData | null;
+  adminViews?: AdminDashboardViews | null;
 };
 
 export default function DashboardGate({
@@ -29,6 +31,7 @@ export default function DashboardGate({
   entrantData,
   subJudgeData,
   judgeData,
+  adminViews = null,
 }: DashboardGateProps) {
   const handleSignOut = async () => {
     await signOut({
@@ -85,6 +88,7 @@ export default function DashboardGate({
             userName={userName}
             userEmail={userEmail}
             data={judgeData}
+            views={adminViews}
             onSignOut={handleSignOut}
           />
         </div>

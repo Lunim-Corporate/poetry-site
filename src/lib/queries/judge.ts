@@ -8,7 +8,7 @@ import type {
 } from "@/types/judge-dashboard";
 
 function statusFromSelection(
-  selectionStatus: "FORWARDED" | "POSTED" | undefined
+  selectionStatus: string | undefined
 ): SubJudgeSubmissionStatus {
   if (selectionStatus === "POSTED") return "posted";
   if (selectionStatus === "FORWARDED") return "selected";
@@ -30,6 +30,7 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
           select: { name: true },
         },
         selections: {
+          where: { status: { in: ["FORWARDED", "POSTED"] } },
           orderBy: { createdAt: "desc" },
           take: 1,
           select: { status: true },
@@ -43,12 +44,13 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
         name: true,
         quantity: true,
         displayOrder: true,
+        parentPrizeId: true,
       },
       orderBy: { displayOrder: "desc" },
     }),
     prisma.user.findFirst({
       where: { role: "JUDGE" },
-      select: { id: true },
+      select: { id: true, judgeProfile: { select: { id: true } } },
       orderBy: { createdAt: "asc" },
     }),
     competition
@@ -69,6 +71,7 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
                 subReview: true,
                 mainReview: true,
                 prizeId: true,
+                selected: true,
                 selectionId: true,
                 selection: {
                   select: {
@@ -95,6 +98,9 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
                   select: { id: true, createdAt: true },
                   orderBy: { createdAt: "asc" },
                 },
+                checkout: {
+                  select: { expectedAmountPence: true },
+                },
               },
             },
           },
@@ -107,6 +113,15 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
   ]);
 
   const mainJudgeUserId = mainJudge?.id ?? null;
+  const mainJudgeProfileId = mainJudge?.judgeProfile?.id ?? null;
+  const finalized = mainJudgeProfileId
+    ? Boolean(
+        await prisma.selection.findFirst({
+          where: { judgeId: mainJudgeProfileId, status: "FINALISED" },
+          select: { id: true },
+        })
+      )
+    : false;
 
   return {
     subJudges: subJudges.map((judge) => ({
@@ -115,6 +130,7 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
       status: statusFromSelection(judge.selections[0]?.status),
     })),
     prizes,
+    finalized,
     books: books.map((book) => {
       const filterJudgeUserId = book.submission.assignedJudge?.user.id;
       const filterJudgement =
@@ -132,6 +148,12 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
         null;
       const siblingIds = book.submission.books.map((b) => b.id);
       const bookIndexFromApplicant = siblingIds.indexOf(book.id) + 1;
+      const bookCount = Math.max(siblingIds.length, 1);
+      const checkoutPence = book.submission.checkout?.expectedAmountPence;
+      const chargeAmountGBP =
+        typeof checkoutPence === "number" && checkoutPence > 0
+          ? checkoutPence / bookCount / 100
+          : null;
 
       return {
         id: book.id,
@@ -151,6 +173,8 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
         selectionId: selection?.id ?? filterJudgement?.selectionId ?? null,
         selectionStatus: selection?.status ?? null,
         prizeId: mainJudgement?.prizeId ?? null,
+        selected: mainJudgement?.selected ?? null,
+        chargeAmountGBP,
       };
     }),
   };

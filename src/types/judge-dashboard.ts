@@ -13,6 +13,8 @@ export type JudgeDashboardPrize = {
   name: string;
   quantity: number;
   displayOrder: number;
+  /** Child awards consume a slot of this parent (e.g. Shortlist → Longlist). */
+  parentPrizeId: string | null;
 };
 
 export type JudgeDashboardBook = {
@@ -40,10 +42,16 @@ export type JudgeDashboardBook = {
   selectionStatus: SelectionStatus | null;
   /** Prize assigned on the selection judgement, if any. */
   prizeId: string | null;
+  /** Main-judge judgement.selected (null when no main judgement yet). */
+  selected: boolean | null;
+  /** Entry fee attributed to this book (GBP), from its checkout when paid. */
+  chargeAmountGBP: number | null;
 };
 
 export type JudgeDashboardData = {
   subJudges: JudgeSubJudgeSubmission[];
   books: JudgeDashboardBook[];
   prizes: JudgeDashboardPrize[];
+  /** True when the main judge has created a FINALISED selection. */
+  finalized: boolean;
 };

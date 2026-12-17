@@ -13,6 +13,61 @@ function submissionDateAtIndex(index: number): Date {
   return date;
 }
 
+const SEED_PRICE_SINGLE_GBP = 40;
+const SEED_PRICE_MULTIPLE_GBP = 35;
+
+function expectedAmountPenceForBookCount(bookCount: number): number {
+  const count = Math.max(bookCount, 1);
+  const totalGBP =
+    count === 1 ? SEED_PRICE_SINGLE_GBP : SEED_PRICE_MULTIPLE_GBP * count;
+  return Math.round(totalGBP * 100);
+}
+
+async function ensureSubmissionCheckout(submission: {
+  id: string;
+  entrantId: string;
+  competitionId: string;
+  checkoutId: string | null;
+  reference: string;
+  books: { title: string }[];
+}) {
+  const bookTitles = submission.books.map((book) => book.title);
+  const expectedAmountPence = expectedAmountPenceForBookCount(bookTitles.length);
+
+  if (submission.checkoutId) {
+    await prisma.checkout.update({
+      where: { id: submission.checkoutId },
+      data: {
+        userId: submission.entrantId,
+        competitionId: submission.competitionId,
+        bookTitles,
+        expectedAmountPence,
+        currency: "gbp",
+        status: "PAID",
+      },
+    });
+    return;
+  }
+
+  const checkout = await prisma.checkout.create({
+    data: {
+      userId: submission.entrantId,
+      competitionId: submission.competitionId,
+      entryToken: `seed-${submission.reference}`,
+      stripePaymentIntentId: `seed_pi_${submission.reference}`,
+      bookTitles,
+      expectedAmountPence,
+      currency: "gbp",
+      status: "PAID",
+    },
+  });
+
+  await prisma.submission.update({
+    where: { id: submission.id },
+    data: { checkoutId: checkout.id },
+  });
+}
+
 async function upsertUser(input: {
   email: string;
   name: string;
@@ -77,7 +132,7 @@ async function main() {
       displayOrder: 3,
     },
     {
-      name: "Runner Up",
+      name: "Runner-Up",
       quantity: 5,
       displayOrder: 4,
     },
@@ -93,6 +148,22 @@ async function main() {
     },
   ];
 
+  // Rename legacy "Runner Up" → "Runner-Up" when only the old name exists.
+  const legacyRunnerUp = await prisma.prize.findUnique({
+    where: { name: "Runner Up" },
+  });
+  const runnerUpPrize = await prisma.prize.findUnique({
+    where: { name: "Runner-Up" },
+  });
+  if (legacyRunnerUp && !runnerUpPrize) {
+    await prisma.prize.update({
+      where: { name: "Runner Up" },
+      data: { name: "Runner-Up" },
+    });
+  } else if (legacyRunnerUp && runnerUpPrize) {
+    await prisma.prize.delete({ where: { name: "Runner Up" } });
+  }
+
   for (const prize of prizes) {
     await prisma.prize.upsert({
       where: { name: prize.name },
@@ -101,6 +172,33 @@ async function main() {
         displayOrder: prize.displayOrder,
       },
       create: prize,
+    });
+  }
+
+  // Prizes ⊂ Shortlist ⊂ Longlist: child awards consume ancestor capacity.
+  const longlistPrize = await prisma.prize.findUniqueOrThrow({
+    where: { name: "Longlist" },
+  });
+  const shortlistPrize = await prisma.prize.findUniqueOrThrow({
+    where: { name: "Shortlist" },
+  });
+  await prisma.prize.update({
+    where: { name: "Longlist" },
+    data: { parentPrizeId: null },
+  });
+  await prisma.prize.update({
+    where: { name: "Shortlist" },
+    data: { parentPrizeId: longlistPrize.id },
+  });
+  for (const name of [
+    "First Prize",
+    "Second Prize",
+    "Third Prize",
+    "Runner-Up",
+  ] as const) {
+    await prisma.prize.update({
+      where: { name },
+      data: { parentPrizeId: shortlistPrize.id },
     });
   }
 
@@ -456,9 +554,28 @@ async function main() {
     );
   }
 
+  const competitionSubmissions = await prisma.submission.findMany({
+    where: { competitionId: competition.id },
+    select: {
+      id: true,
+      entrantId: true,
+      competitionId: true,
+      checkoutId: true,
+      reference: true,
+      books: { select: { title: true }, orderBy: { createdAt: "asc" } },
+    },
+  });
+
+  for (const submission of competitionSubmissions) {
+    await ensureSubmissionCheckout(submission);
+  }
+
   console.log("Seeded local development data:");
   console.log(`  competition: ${competition.name} (${competition.id})`);
   console.log(`  window: ${competition.startDate.toISOString().slice(0, 10)} → ${competition.endDate.toISOString().slice(0, 10)}`);
+  console.log(
+    `  checkouts: ${competitionSubmissions.length} paid checkouts linked to submissions`
+  );
   console.log("  users (password: password123):");
   console.log(`    ${admin.email} (${admin.role})`);
   console.log(`    ${judge.email} (${judge.role})`);

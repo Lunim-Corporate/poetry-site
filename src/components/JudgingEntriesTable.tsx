@@ -50,6 +50,10 @@ export type JudgingTableRow = {
    * 2 = not in Selection, filter-rejected
    */
   sortGroup?: 0 | 1 | 2;
+  /** Prize.displayOrder when this row has a prize; used by Status sort. */
+  prizeDisplayOrder?: number | null;
+  /** Main-judge Judgement.selected; used by Status sort within Selection. */
+  judgementSelected?: boolean | null;
 };
 
 export type JudgingEntriesTableVariant = "sub_judge" | "main_judge" | "head_judge";
@@ -64,6 +68,12 @@ export type JudgingEntriesTableProps = {
   onSelectedIdsChange?: (ids: string[]) => void;
   /** When true, checkboxes are cleared visually and cannot be changed. */
   selectionDisabled?: boolean;
+  /** When true, the selection checkbox column is omitted entirely. */
+  hideSelection?: boolean;
+  /** When true, the Filter judge column is omitted entirely. */
+  hideFilterJudge?: boolean;
+  /** When true, show a Charge column (entry fee for the book). */
+  showCharge?: boolean;
   /** When true, column sort clicks are blocked and rows keep the given order. */
   sortLocked?: boolean;
   /** Called when a sort header is clicked while sortLocked. */
@@ -147,6 +157,9 @@ export default function JudgingEntriesTable({
   selectedIds: selectedIdsProp,
   onSelectedIdsChange,
   selectionDisabled = false,
+  hideSelection = false,
+  hideFilterJudge = false,
+  showCharge = false,
   sortLocked = false,
   onSortLockedAttempt,
 }: JudgingEntriesTableProps) {
@@ -158,15 +171,19 @@ export default function JudgingEntriesTable({
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const selectAllRef = useRef<HTMLInputElement>(null);
   const isSelectionControlled = selectedIdsProp !== undefined;
-  const selectedIds = selectionDisabled
+  const selectedIds = selectionDisabled || hideSelection
     ? new Set<string>()
     : isSelectionControlled
       ? new Set(selectedIdsProp)
       : uncontrolledSelectedIds;
   const showHeadCols = variant === "head_judge";
-  const showFilterJudge = variant === "main_judge";
+  const showFilterJudge = variant === "main_judge" && !hideFilterJudge;
   const showStatusCols = variant === "sub_judge" || variant === "main_judge";
-  const colCount = columnCount(variant);
+  const colCount =
+    columnCount(variant) -
+    (hideSelection ? 1 : 0) -
+    (hideFilterJudge && variant === "main_judge" ? 1 : 0) +
+    (showCharge ? 1 : 0);
 
   const sortedRows = useMemo(
     () =>
@@ -257,16 +274,24 @@ export default function JudgingEntriesTable({
   return (
     <div className="border border-slate-200 rounded-lg overflow-x-auto">
       <table
-        className={`w-full text-left text-sm ${
+        className={`w-full table-fixed text-left text-sm ${
           showHeadCols
-            ? "min-w-[640px]"
+            ? "min-w-[720px]"
             : showFilterJudge
-              ? "min-w-0 md:min-w-[560px]"
-              : "min-w-0 md:min-w-[480px]"
+              ? "min-w-[560px] md:min-w-[640px]"
+              : "min-w-[420px] md:min-w-[560px]"
         }`}
       >
+        <JudgingTableColGroup
+          hideSelection={hideSelection}
+          showHeadCols={showHeadCols}
+          showFilterJudge={showFilterJudge}
+          showStatusCols={showStatusCols}
+          showCharge={showCharge}
+        />
         <thead className="bg-slate-50 border-b border-slate-200">
           <tr>
+            {!hideSelection && (
             <th className="w-10 p-0" scope="col">
               <label
                 className={`flex h-full min-h-[2.75rem] w-full items-center justify-center px-2 py-2.5 ${
@@ -286,6 +311,7 @@ export default function JudgingEntriesTable({
                 <span className="sr-only">Select all visible entries</span>
               </label>
             </th>
+            )}
             <SortableHeader
               label="Book title"
               columnKey="bookTitle"
@@ -379,7 +405,17 @@ export default function JudgingEntriesTable({
                 />
               </>
             ) : null}
-            <th className="w-10 px-2 py-2.5" scope="col">
+            {showCharge ? (
+              <SortableHeader
+                label="Charge"
+                columnKey="paymentAmountGBP"
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                sortLocked={sortLocked}
+                onSort={handleSort}
+              />
+            ) : null}
+            <th className="w-[3.125rem] p-0" scope="col">
               <span className="sr-only">Expand</span>
             </th>
           </tr>
@@ -396,10 +432,12 @@ export default function JudgingEntriesTable({
                 selectionDisabled={
                   selectionDisabled || Boolean(row.checkboxDisabled)
                 }
+                hideSelection={hideSelection}
                 variant={variant}
                 showHeadCols={showHeadCols}
                 showFilterJudge={showFilterJudge}
                 showStatusCols={showStatusCols}
+                showCharge={showCharge}
                 colCount={colCount}
                 onToggle={() => toggle(row.id)}
                 onSelectedChange={(checked) =>
@@ -432,11 +470,58 @@ function compareSortValues(
   );
 }
 
+function statusSortTier(row: JudgingTableRow): 0 | 1 | 2 {
+  if (typeof row.prizeDisplayOrder === "number") return 0;
+  if (row.judgementSelected === true) return 1;
+  return 2;
+}
+
+function compareSelectionStatusRows(
+  a: JudgingTableRow,
+  b: JudgingTableRow,
+  direction: SortDirection
+): number {
+  const tierA = statusSortTier(a);
+  const tierB = statusSortTier(b);
+  if (tierA !== tierB) return tierA - tierB;
+
+  if (tierA === 0) {
+    const orderCmp = compareSortValues(
+      a.prizeDisplayOrder ?? 0,
+      b.prizeDisplayOrder ?? 0,
+      direction
+    );
+    if (orderCmp !== 0) return orderCmp;
+  }
+
+  const statusCmp = compareSortValues(
+    a.statusLabel ?? "",
+    b.statusLabel ?? "",
+    direction
+  );
+  if (statusCmp !== 0) return statusCmp;
+
+  return compareSortValues(a.bookTitle, b.bookTitle, "asc");
+}
+
 function sortRowsByKey(
   rows: JudgingTableRow[],
   key: SortKey,
   direction: SortDirection
 ): JudgingTableRow[] {
+  if (key === "statusLabel") {
+    const usesSelectionStatusOrder = rows.some(
+      (row) =>
+        typeof row.prizeDisplayOrder === "number" ||
+        row.judgementSelected !== undefined
+    );
+    if (usesSelectionStatusOrder) {
+      return [...rows].sort((a, b) =>
+        compareSelectionStatusRows(a, b, direction)
+      );
+    }
+  }
+
   return [...rows].sort((a, b) =>
     compareSortValues(sortValue(a, key), sortValue(b, key), direction)
   );
@@ -493,6 +578,57 @@ function sortValue(
   }
 }
 
+function JudgingTableColGroup({
+  hideSelection,
+  showHeadCols,
+  showFilterJudge,
+  showStatusCols,
+  showCharge,
+}: {
+  hideSelection: boolean;
+  showHeadCols: boolean;
+  showFilterJudge: boolean;
+  showStatusCols: boolean;
+  showCharge: boolean;
+}) {
+  if (showHeadCols) {
+    return (
+      <colgroup>
+        {!hideSelection ? <col className="w-10" /> : null}
+        <col />
+        <col className="w-[14%]" />
+        <col className="w-[11%]" />
+        <col className="w-[9%]" />
+        <col className="w-[10%]" />
+        <col className="w-[12%]" />
+        <col className="w-[8%]" />
+        <col className="w-[3.125rem]" />
+      </colgroup>
+    );
+  }
+
+  return (
+    <colgroup>
+      {!hideSelection ? <col className="w-10" /> : null}
+      <col />
+      <col
+        className={
+          showFilterJudge ? "w-[18%]" : "w-[calc(34%+2.2rem)]"
+        }
+      />
+      {showFilterJudge ? <col className="w-[calc(16%+2.2rem)]" /> : null}
+      {showStatusCols ? (
+        <>
+          <col className="w-[8.8rem]" />
+          <col className="w-[7.5rem]" />
+        </>
+      ) : null}
+      {showCharge ? <col className="w-[5.5rem]" /> : null}
+      <col className="w-[3.125rem]" />
+    </colgroup>
+  );
+}
+
 function SortableHeader({
   label,
   columnKey,
@@ -528,7 +664,7 @@ function SortableHeader({
         onClick={() => onSort(columnKey)}
         className="flex h-full min-h-[2.75rem] w-full items-center gap-1 px-3 py-2.5 text-left font-semibold text-slate-600 hover:bg-slate-100/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-400"
       >
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
         {active ? (
           sortDirection === "asc" ? (
             <ArrowUp
@@ -554,10 +690,12 @@ function TableRowGroup({
   expanded,
   selected,
   selectionDisabled,
+  hideSelection,
   variant,
   showHeadCols,
   showFilterJudge,
   showStatusCols,
+  showCharge,
   colCount,
   onToggle,
   onSelectedChange,
@@ -567,10 +705,12 @@ function TableRowGroup({
   expanded: boolean;
   selected: boolean;
   selectionDisabled: boolean;
+  hideSelection: boolean;
   variant: JudgingEntriesTableVariant;
   showHeadCols: boolean;
   showFilterJudge: boolean;
   showStatusCols: boolean;
+  showCharge: boolean;
   colCount: number;
   onToggle: () => void;
   onSelectedChange: (checked: boolean) => void;
@@ -597,6 +737,7 @@ function TableRowGroup({
         aria-expanded={expanded}
         aria-label={expandLabel}
       >
+        {!hideSelection && (
         <td
           className="p-0 align-middle"
           onClick={(event) => event.stopPropagation()}
@@ -617,30 +758,45 @@ function TableRowGroup({
             <span className="sr-only">Select {row.bookTitle}</span>
           </label>
         </td>
-        <td className="px-3 py-2.5 font-medium text-slate-900 align-middle">
-          {row.bookTitle}
+        )}
+        <td className="max-w-0 px-3 py-2.5 font-medium text-slate-900 align-middle">
+          <span className="block truncate" title={row.bookTitle}>
+            {row.bookTitle}
+          </span>
         </td>
         <td
-          className={`px-3 py-2.5 text-slate-900 align-middle ${
+          className={`max-w-0 px-3 py-2.5 text-slate-900 align-middle ${
             showHeadCols ? "" : "hidden md:table-cell"
           }`}
         >
-          {row.applicantName}
+          <span className="block truncate" title={row.applicantName}>
+            {row.applicantName}
+          </span>
         </td>
         {showHeadCols ? (
           <>
-            <td className="px-3 py-2.5 font-semibold tracking-wide text-slate-600 align-middle whitespace-nowrap">
-              {row.reference}
+            <td className="max-w-0 px-3 py-2.5 font-semibold tracking-wide text-slate-600 align-middle">
+              <span className="block truncate" title={row.reference}>
+                {row.reference}
+              </span>
             </td>
             <td className="px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
               {formatDate(row.enteredDate)}
             </td>
-            <td className="px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
-              {row.stageLabel}
+            <td className="max-w-0 px-3 py-2.5 text-slate-600 align-middle">
+              <span className="block truncate" title={row.stageLabel}>
+                {row.stageLabel}
+              </span>
             </td>
-            <td className="px-3 py-2.5 text-slate-600 align-middle">
-              {row.judgeName ?? (
-                <span className="font-medium text-amber-800">Unassigned</span>
+            <td className="max-w-0 px-3 py-2.5 text-slate-600 align-middle">
+              {row.judgeName ? (
+                <span className="block truncate" title={row.judgeName}>
+                  {row.judgeName}
+                </span>
+              ) : (
+                <span className="block truncate font-medium text-amber-800">
+                  Unassigned
+                </span>
               )}
             </td>
             <td className="px-3 py-2.5 text-slate-600 align-middle tabular-nums whitespace-nowrap">
@@ -651,27 +807,35 @@ function TableRowGroup({
           </>
         ) : null}
         {showFilterJudge ? (
-          <td className="hidden md:table-cell px-3 py-2.5 text-slate-600 align-middle">
-            {row.judgeName ?? (
-              <span className="font-medium text-amber-800">Unassigned</span>
+          <td className="hidden md:table-cell max-w-0 px-3 py-2.5 text-slate-600 align-middle">
+            {row.judgeName ? (
+              <span className="block truncate" title={row.judgeName}>
+                {row.judgeName}
+              </span>
+            ) : (
+              <span className="block truncate font-medium text-amber-800">
+                Unassigned
+              </span>
             )}
           </td>
         ) : null}
         {showStatusCols ? (
           <>
-            <td className="px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
-              <span className="inline-flex items-center gap-1.5">
+            <td className="max-w-0 px-3 py-2.5 text-slate-600 align-middle">
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
                 {((variant === "sub_judge" && row.statusTone === "selected") ||
                   (variant === "main_judge" &&
                     row.statusTone === "prizewinner")) && (
                   <Star
-                    className="h-4 w-4 text-[#23100A]"
+                    className="h-4 w-4 shrink-0 text-[#23100A]"
                     fill="currentColor"
                     strokeWidth={2}
                     aria-hidden
                   />
                 )}
-                {row.statusLabel}
+                <span className="truncate" title={row.statusLabel}>
+                  {row.statusLabel}
+                </span>
               </span>
             </td>
             <td className="hidden md:table-cell px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
@@ -679,15 +843,24 @@ function TableRowGroup({
             </td>
           </>
         ) : null}
-        <td className="px-2 py-2.5 align-middle">
-          <span
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600"
-            aria-hidden
-          >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
-              strokeWidth={2}
-            />
+        {showCharge ? (
+          <td className="px-3 py-2.5 text-slate-600 align-middle tabular-nums whitespace-nowrap">
+            {typeof row.paymentAmountGBP === "number"
+              ? formatGBP(row.paymentAmountGBP)
+              : "—"}
+          </td>
+        ) : null}
+        <td className="p-0 align-middle">
+          <span className="flex h-full min-h-[2.75rem] w-full items-center justify-center pl-3 pr-1.5">
+            <span
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600"
+              aria-hidden
+            >
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+                strokeWidth={2}
+              />
+            </span>
           </span>
         </td>
       </tr>

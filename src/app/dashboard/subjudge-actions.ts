@@ -7,7 +7,12 @@ import { auth } from "@/auth";
 import { getBooksPerSelection } from "@/lib/judgeAssignment";
 import { prisma } from "@/lib/prisma";
 
-async function requireSubJudge() {
+type SubJudgeActorOptions = {
+  /** When the caller is ADMIN, act as this filter-judge user. */
+  asJudgeUserId?: string;
+};
+
+async function requireSubJudge(options?: SubJudgeActorOptions) {
   const session = await auth();
   const userId = session?.user?.id;
 
@@ -24,7 +29,36 @@ async function requireSubJudge() {
     },
   });
 
-  if (!user || user.role !== "SUBJUDGE" || !user.judgeProfile) {
+  if (!user) {
+    throw new Error("Only filter judges can update these entries.");
+  }
+
+  if (user.role === "ADMIN") {
+    const asJudgeUserId = options?.asJudgeUserId;
+    if (!asJudgeUserId) {
+      throw new Error("Select a filter judge view before making changes.");
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id: asJudgeUserId },
+      select: {
+        id: true,
+        role: true,
+        judgeProfile: { select: { id: true } },
+      },
+    });
+
+    if (!target || target.role !== "SUBJUDGE" || !target.judgeProfile) {
+      throw new Error("Filter judge not found.");
+    }
+
+    return {
+      userId: target.id,
+      judgeProfileId: target.judgeProfile.id,
+    };
+  }
+
+  if (user.role !== "SUBJUDGE" || !user.judgeProfile) {
     throw new Error("Only filter judges can update these entries.");
   }
 
@@ -68,8 +102,12 @@ function assertEditable(status: BookStatus) {
   }
 }
 
-export async function saveSubJudgeReview(bookId: string, feedback: string) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+export async function saveSubJudgeReview(
+  bookId: string,
+  feedback: string,
+  options?: SubJudgeActorOptions
+) {
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
   assertEditable(book.status);
 
@@ -108,9 +146,10 @@ function isEditableStatus(status: BookStatus): boolean {
 
 export async function setSubJudgeReceived(
   bookId: string,
-  received: boolean
+  received: boolean,
+  options?: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
   assertEditable(book.status);
 
@@ -151,8 +190,11 @@ export async function setSubJudgeReceived(
 }
 
 /** Bulk reset → SUBMITTED. Skips books already reset or locked. Never throws per-book. */
-export async function bulkSubJudgeReset(bookIds: string[]) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+export async function bulkSubJudgeReset(
+  bookIds: string[],
+  options?: SubJudgeActorOptions
+) {
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
@@ -192,8 +234,11 @@ export async function bulkSubJudgeReset(bookIds: string[]) {
 }
 
 /** Bulk mark received. Skips books already received or locked. Never throws per-book. */
-export async function bulkSubJudgeMarkReceived(bookIds: string[]) {
-  const { judgeProfileId } = await requireSubJudge();
+export async function bulkSubJudgeMarkReceived(
+  bookIds: string[],
+  options?: SubJudgeActorOptions
+) {
+  const { judgeProfileId } = await requireSubJudge(options);
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
@@ -217,8 +262,11 @@ export async function bulkSubJudgeMarkReceived(bookIds: string[]) {
 }
 
 /** Bulk reject → SUB_REJECTED. Skips already rejected or locked. Never throws per-book. */
-export async function bulkSubJudgeReject(bookIds: string[]) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+export async function bulkSubJudgeReject(
+  bookIds: string[],
+  options?: SubJudgeActorOptions
+) {
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
@@ -266,8 +314,11 @@ export async function bulkSubJudgeReject(bookIds: string[]) {
 }
 
 /** Bulk select → SUB_SELECTED. Skips already selected, full shortlist, or locked. Never throws per-book. */
-export async function bulkSubJudgeSelect(bookIds: string[]) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+export async function bulkSubJudgeSelect(
+  bookIds: string[],
+  options?: SubJudgeActorOptions
+) {
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const uniqueIds = [...new Set(bookIds)];
   const capacity = getBooksPerSelection();
 
@@ -324,8 +375,12 @@ export async function bulkSubJudgeSelect(bookIds: string[]) {
   revalidatePath("/dashboard");
 }
 
-export async function setSubJudgePassed(bookId: string, passed: boolean) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+export async function setSubJudgePassed(
+  bookId: string,
+  passed: boolean,
+  options?: SubJudgeActorOptions
+) {
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
   assertEditable(book.status);
 
@@ -392,9 +447,10 @@ export async function setSubJudgePassed(bookId: string, passed: boolean) {
 
 export async function setSubJudgeSelected(
   bookId: string,
-  shortlisted: boolean
+  shortlisted: boolean,
+  options?: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge();
+  const { userId, judgeProfileId } = await requireSubJudge(options);
   const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
   assertEditable(book.status);
 
@@ -471,8 +527,8 @@ export async function setSubJudgeSelected(
   revalidatePath("/dashboard");
 }
 
-export async function submitJudgeSelection() {
-  const { userId, judgeProfileId } = await requireSubJudge();
+export async function submitJudgeSelection(options?: SubJudgeActorOptions) {
+  const { userId, judgeProfileId } = await requireSubJudge(options);
 
   const assignedBooks = await prisma.book.findMany({
     where: {
@@ -584,13 +640,15 @@ export async function submitJudgeSelection() {
 
 function buildSelectionReference(userId: string): string {
   return (
-    `SJ-${new Date().getUTCFullYear()}-` +
+    `FJ-${new Date().getUTCFullYear()}-` +
     userId.replace(/-/g, "").slice(0, 8).toUpperCase()
   );
 }
 
-export async function markSubJudgeShortlistPosted() {
-  const { judgeProfileId } = await requireSubJudge();
+export async function markSubJudgeShortlistPosted(
+  options?: SubJudgeActorOptions
+) {
+  const { judgeProfileId } = await requireSubJudge(options);
 
   const forwarded = await prisma.book.findMany({
     where: {
