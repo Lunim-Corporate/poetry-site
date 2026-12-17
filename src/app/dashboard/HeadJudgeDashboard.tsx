@@ -558,12 +558,6 @@ export default function HeadJudgeDashboard({
               {booksReceivedCount} of {advancedEntries.length} advanced books received
             </p>
           </div>
-          <p
-            className="text-base font-semibold text-slate-900 tabular-nums"
-            role="status"
-          >
-            {formatGBP(collectedGBP)} collected so far
-          </p>
         </div>
 
         <div

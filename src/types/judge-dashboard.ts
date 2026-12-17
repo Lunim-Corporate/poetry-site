@@ -1,3 +1,5 @@
+import type { BookStatus, SelectionStatus } from "@prisma/client";
+
 export type SubJudgeSubmissionStatus = "pending" | "selected" | "posted";
 
 export type JudgeSubJudgeSubmission = {
@@ -6,6 +8,42 @@ export type JudgeSubJudgeSubmission = {
   status: SubJudgeSubmissionStatus;
 };
 
+export type JudgeDashboardPrize = {
+  id: string;
+  name: string;
+  quantity: number;
+  displayOrder: number;
+};
+
+export type JudgeDashboardBook = {
+  id: string;
+  applicantName: string;
+  /** Shared entry reference for the submission. */
+  reference: string;
+  /** Book number within the submission (e.g. "1"). */
+  bookNumber: string;
+  bookTitle: string;
+  /** ISO date (YYYY-MM-DD) for table display. */
+  dateReceived: string;
+  status: BookStatus;
+  filterJudgeId: string | null;
+  filterJudgeName: string | null;
+  /** Filter judge sub-review when available. */
+  subReview: string;
+  /** Main judge notes. */
+  mainReview: string;
+  booksFromApplicant: number;
+  bookIndexFromApplicant: number;
+  /** Book belongs to a filter-judge Selection. */
+  inSelection: boolean;
+  selectionId: string | null;
+  selectionStatus: SelectionStatus | null;
+  /** Prize assigned on the selection judgement, if any. */
+  prizeId: string | null;
+};
+
 export type JudgeDashboardData = {
   subJudges: JudgeSubJudgeSubmission[];
+  books: JudgeDashboardBook[];
+  prizes: JudgeDashboardPrize[];
 };

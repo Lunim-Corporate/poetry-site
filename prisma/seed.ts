@@ -69,7 +69,7 @@ async function main() {
       displayOrder: 3,
     },
     {
-      name: "Runners Up",
+      name: "Runner Up",
       quantity: 5,
       displayOrder: 4,
     },

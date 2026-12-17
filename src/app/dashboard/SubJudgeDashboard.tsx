@@ -128,6 +128,7 @@ export default function SubJudgeDashboard({
   const [postedLockedOpen, setPostedLockedOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [entriesFilter, setEntriesFilter] = useState<EntriesFilter>("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, string>>(
     () =>
       Object.fromEntries(books.map((book) => [book.id, book.subReview]))
@@ -324,6 +325,82 @@ export default function SubJudgeDashboard({
     });
   }
 
+  function runBulkAction(
+    actionForId: (id: string) => Promise<void>
+  ) {
+    if (submitted) {
+      setForwardedLockedOpen(true);
+      return;
+    }
+    if (isPending || selectedIds.length === 0) return;
+    const ids = [...selectedIds];
+    runAction(async () => {
+      let firstError: Error | null = null;
+      for (const id of ids) {
+        try {
+          await actionForId(id);
+        } catch (error: unknown) {
+          if (!firstError && error instanceof Error) {
+            firstError = error;
+          }
+        }
+      }
+      setSelectedIds([]);
+      if (firstError) throw firstError;
+    });
+  }
+
+  function bulkReset() {
+    runBulkAction(async (id) => {
+      await setSubJudgeReceived(id, false);
+    });
+  }
+
+  function bulkMarkReceived() {
+    runBulkAction(async (id) => {
+      await setSubJudgeReceived(id, true);
+    });
+  }
+
+  function bulkReject() {
+    runBulkAction(async (id) => {
+      await setSubJudgePassed(id, true);
+    });
+  }
+
+  function bulkSelect() {
+    if (submitted) {
+      setForwardedLockedOpen(true);
+      return;
+    }
+    if (isPending || selectedIds.length === 0) return;
+
+    const ids = [...selectedIds];
+    const currentlyStarred = new Set(starredIds);
+    let remainingSlots = Math.max(0, shortlistTarget - currentlyStarred.size);
+
+    runAction(async () => {
+      for (const id of ids) {
+        if (currentlyStarred.has(id)) continue;
+        if (remainingSlots <= 0) {
+          setRowWarning({
+            bookId: id,
+            message: `You have already selected ${booksPerSelection} books, which is the maximum allowed`,
+          });
+          break;
+        }
+        await saveSubJudgeReview(id, getReviewText(id));
+        await setSubJudgeSelected(id, true);
+        currentlyStarred.add(id);
+        remainingSlots -= 1;
+      }
+      setSelectedIds([]);
+    });
+  }
+
+  const bulkActionButtonClass =
+    "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border-2 border-slate-300 text-slate-600 hover:border-[#23100A] hover:text-[#23100A] transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+
   useEffect(() => {
     if (!submitted || !shortlistParcelReference) return;
     let cancelled = false;
@@ -389,8 +466,7 @@ export default function SubJudgeDashboard({
       <div className="space-y-4 max-w-2xl">
         {multiBook && (
           <p className="text-sm font-medium text-slate-600">
-            {book.bookIndexFromApplicant} of {book.booksFromApplicant} from this
-            applicant
+            {book.bookIndexFromApplicant} of {book.booksFromApplicant} from this applicant.
           </p>
         )}
 
@@ -673,14 +749,54 @@ export default function SubJudgeDashboard({
               </div>
             </div>
 
-            <p className="text-sm text-slate-600">
-              Showing {filteredBooks.length} of {books.length} books
-            </p>
+            <div className="flex flex-wrap items-center gap-3 min-h-[2.625rem]">
+              {selectedIds.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={bulkReset}
+                    disabled={isPending}
+                    className={bulkActionButtonClass}
+                  >
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={bulkMarkReceived}
+                    disabled={isPending}
+                    className={bulkActionButtonClass}
+                  >
+                    Mark as received
+                  </button>
+                  <button
+                    type="button"
+                    onClick={bulkReject}
+                    disabled={isPending}
+                    className={bulkActionButtonClass}
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={bulkSelect}
+                    disabled={isPending}
+                    className={bulkActionButtonClass}
+                  >
+                    Select
+                  </button>
+                </div>
+              )}
+              <p className="text-sm text-slate-600">
+                Showing {filteredBooks.length} of {books.length} books
+              </p>
+            </div>
 
             <JudgingEntriesTable
               rows={tableRows}
               variant="sub_judge"
               emptyMessage="No books match your filters"
+              selectedIds={selectedIds}
+              onSelectedIdsChange={setSelectedIds}
               renderExpanded={renderBookDetail}
             />
           </>
