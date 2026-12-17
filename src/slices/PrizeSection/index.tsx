@@ -1,9 +1,24 @@
 import { PrismicRichText } from "@prismicio/react";
+import Image from "next/image";
 import Link from "next/link";
 import type { PrizeSectionSliceData, SliceComponentProps } from "@/types";
 import FadeIn from "@/components/FadeIn";
+import {
+  formatEntryPriceDate,
+  formatEntryPriceMultiple,
+  formatEntryPriceSingle,
+  type CompetitionEntryPriceRow,
+} from "@/lib/entryPrices";
 
-export default function PrizeSection({ slice }: SliceComponentProps<PrizeSectionSliceData>) {
+type EntryFeesContext = {
+  year: number;
+  prices: CompetitionEntryPriceRow[];
+};
+
+export default function PrizeSection({
+  slice,
+  context,
+}: SliceComponentProps<PrizeSectionSliceData>) {
   const {
     section_title,
     intro_text,
@@ -15,6 +30,8 @@ export default function PrizeSection({ slice }: SliceComponentProps<PrizeSection
     benefits,
     note,
   } = slice.primary;
+
+  const entryFees = (context.entryFees as EntryFeesContext | null | undefined) ?? null;
 
   return (
     <div
@@ -46,7 +63,7 @@ export default function PrizeSection({ slice }: SliceComponentProps<PrizeSection
               <tbody>
                 {prizes.map((prize, i) => (
                   <tr key={i} className="bg-[#23100A] border-b border-[#FFE169]">
-                    <td className={`px-5 py-3 text-base font-bold w-1/2 border-r border-[#FFE169] ${i === 0 ? "text-[#FFE169]" : "text-[#FFF0DD]"}`}>
+                    <td className={`font-sans px-5 py-3 text-base font-bold w-1/2 border-r border-[#FFE169] ${i === 0 ? "text-[#FFE169]" : "text-[#FFF0DD]"}`}>
                       {prize.prize_title}
                     </td>
                     <td className={`font-sans px-5 py-3 text-base font-bold w-1/2 text-left ${i === 0 ? "text-[#FFE169]" : "text-[#FFF0DD]"}`}>
@@ -76,7 +93,7 @@ export default function PrizeSection({ slice }: SliceComponentProps<PrizeSection
             <table className="w-full border-collapse">
               <tbody>
                 <tr className="bg-[#23100A]">
-                  <td className="px-5 py-3 text-base font-bold text-[#FFF0DD] w-1/2 border-r border-[#FFE169]">
+                  <td className="font-sans px-5 py-3 text-base font-bold text-[#FFF0DD] w-1/2 border-r border-[#FFE169]">
                     {childrens_prize_title}
                   </td>
                   <td className="font-sans px-5 py-3 text-base font-bold text-[#FFF0DD] w-1/2 text-left">
@@ -115,6 +132,105 @@ export default function PrizeSection({ slice }: SliceComponentProps<PrizeSection
             <PrismicRichText field={note} />
           </div>
         </FadeIn>
+      )}
+
+      {/* Entry fees */}
+      {entryFees && (
+        <>
+          <div className="flex justify-center py-2">
+            <Image src="/divider.svg" alt="" width={800} height={4} />
+          </div>
+          <FadeIn>
+          <div className="space-y-3">
+            <h2 className="text-3xl font-bold text-slate-900">
+              {entryFees.year} Entry Fees
+            </h2>
+            <p className="text-base text-[#333333]">
+              All fees are inclusive of VAT.
+            </p>
+            <div className="rounded-lg overflow-hidden border border-[#FFE169] max-w-full min-w-0 md:overflow-x-auto">
+              <table className="w-full max-w-full border-collapse table-fixed md:table-auto md:min-w-[36rem]">
+                <thead className="sr-only md:not-sr-only">
+                  <tr className="md:bg-[#23100A] md:border-b md:border-[#FFE169]">
+                    <th
+                      scope="col"
+                      className="w-[42%] md:w-auto md:px-4 md:py-3 md:text-left md:text-base md:font-bold md:text-[#FFE169] md:border-r md:border-[#FFE169]"
+                    >
+                      Name
+                    </th>
+                    <th
+                      scope="col"
+                      className="hidden md:table-cell md:px-4 md:py-3 md:text-left md:text-base md:font-bold md:text-[#FFE169] md:border-r md:border-[#FFE169]"
+                    >
+                      From
+                    </th>
+                    <th
+                      scope="col"
+                      className="hidden md:table-cell md:px-4 md:py-3 md:text-left md:text-base md:font-bold md:text-[#FFE169] md:border-r md:border-[#FFE169]"
+                    >
+                      To
+                    </th>
+                    <th
+                      scope="col"
+                      className="w-[58%] md:w-auto md:px-4 md:py-3 md:text-left md:text-base md:font-bold md:text-[#FFE169] md:border-r md:border-[#FFE169]"
+                    >
+                      <span className="md:hidden">Fee</span>
+                      <span className="hidden md:inline">Single book</span>
+                    </th>
+                    <th
+                      scope="col"
+                      className="hidden md:table-cell md:px-4 md:py-3 md:text-left md:text-base md:font-bold md:text-[#FFE169]"
+                    >
+                      2+ books
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entryFees.prices.map((price) => (
+                    <tr
+                      key={price.name}
+                      className="bg-[#23100A] border-b border-[#FFE169] last:border-b-0"
+                    >
+                      <td className="font-sans px-3 sm:px-4 py-3 text-base font-bold text-[#FFF0DD] border-r border-[#FFE169] align-top break-words">
+                        <div>{price.name}</div>
+                        <div className="font-sans font-normal mt-1 md:hidden break-words">
+                          {formatEntryPriceDate(price.fromDate)} -{" "}
+                          {formatEntryPriceDate(price.toDate)}
+                        </div>
+                      </td>
+                      <td className="hidden md:table-cell font-sans px-4 py-3 text-base text-[#FFF0DD] border-r border-[#FFE169] whitespace-nowrap">
+                        {formatEntryPriceDate(price.fromDate)}
+                      </td>
+                      <td className="hidden md:table-cell font-sans px-4 py-3 text-base text-[#FFF0DD] border-r border-[#FFE169] whitespace-nowrap">
+                        {formatEntryPriceDate(price.toDate)}
+                      </td>
+                      <td className="font-sans px-3 sm:px-4 py-3 text-base font-bold text-[#FFF0DD] md:border-r md:border-[#FFE169] align-top break-words">
+                        <div className="md:hidden space-y-1">
+                          <div>
+                            {formatEntryPriceSingle(price.priceSingleBook)}{" "}
+                            <span className="font-normal">(single book)</span>
+                          </div>
+                          <div>
+                            {formatEntryPriceMultiple(price.priceMultipleBooks)}{" "}
+                            <span className="font-normal">(2+books)</span>
+                          </div>
+                        </div>
+                        <div className="hidden md:block whitespace-nowrap">
+                          {formatEntryPriceSingle(price.priceSingleBook)}
+                        </div>
+                      </td>
+                      <td className="hidden md:table-cell font-sans px-4 py-3 text-base font-bold text-[#FFF0DD] whitespace-nowrap">
+                        {formatEntryPriceSingle(price.priceMultipleBooks)}{" "}
+                        <span className="font-normal">per book</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </FadeIn>
+        </>
       )}
 
       {/* Mobile CTA — desktop users reach Enter via nav / later page CTAs */}

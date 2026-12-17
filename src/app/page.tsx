@@ -12,15 +12,17 @@ import { partitionSlices } from "@/utils/slices";
 import { generateMetaDataInfo } from "@/utils/generateMetaDataInfo";
 import { isCompetitionClosed } from "@/app/enter/constants";
 import { getCurrentCompetition } from "@/lib/competition";
+import { listCurrentCompetitionEntryPrices } from "@/lib/entryPrices";
 import type { PrismicMetaFields, PrismicSlice } from "@/types";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
   const client = createClient();
-  const [doc, competition] = await Promise.all([
+  const [doc, competition, entryFees] = await Promise.all([
     client.getSingle("homepage").catch(() => null),
     getCurrentCompetition(),
+    listCurrentCompetitionEntryPrices(),
   ]);
 
   if (!doc) return <></>;
@@ -31,6 +33,8 @@ export default async function HomePage() {
   const competitionClosed = competition
     ? isCompetitionClosed(competition.startDate, competition.endDate)
     : true;
+
+  const sliceContext = { entryFees };
 
   return (
     <>
@@ -50,7 +54,12 @@ export default async function HomePage() {
                 </div>
               )}
               {Component && (
-                <Component slice={slice} index={index} slices={content} context={{}} />
+                <Component
+                  slice={slice}
+                  index={index}
+                  slices={content}
+                  context={sliceContext}
+                />
               )}
               {slice.slice_type === "prize_section" && (
                 <div className="lg:hidden">
