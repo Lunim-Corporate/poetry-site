@@ -7,12 +7,14 @@ import { getCurrentCompetition } from "@/lib/competition";
 import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
 import { prisma } from "@/lib/prisma";
 import { getEntrantSubmissions } from "@/lib/queries/entrant";
+import { getJudgeDashboardData } from "@/lib/queries/judge";
 import { getSubJudgeDashboardData } from "@/lib/queries/subjudge";
 
 import DashboardGate from "./DashboardGate";
 import DashboardSessionProvider from "./DashboardSessionProvider";
 
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
+import type { JudgeDashboardData } from "@/types/judge-dashboard";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,6 +53,7 @@ export default async function DashboardPage() {
 
   let entrantData: EntrantDashboardData | null = null;
   let subJudgeData: SubJudgeDashboardData | null = null;
+  let judgeData: JudgeDashboardData | null = null;
 
   if (user.role === "ENTRANT") {
     const submissions = await getEntrantSubmissions(user.id);
@@ -92,12 +95,19 @@ export default async function DashboardPage() {
     subJudgeData = await getSubJudgeDashboardData(user.id);
   }
 
+  if (user.role === "JUDGE" || user.role === "ADMIN") {
+    judgeData = await getJudgeDashboardData();
+  }
+
   return (
     <DashboardSessionProvider>
       <DashboardGate
         role={user.role}
+        userName={user.name}
+        userEmail={user.email}
         entrantData={entrantData}
         subJudgeData={subJudgeData}
+        judgeData={judgeData}
       />
     </DashboardSessionProvider>
   );

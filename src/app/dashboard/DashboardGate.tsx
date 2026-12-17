@@ -5,21 +5,30 @@ import { signOut } from "next-auth/react";
 
 import type { Role } from "@prisma/client";
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
+import type { JudgeDashboardData } from "@/types/judge-dashboard";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 
+import AdminDashboard from "./AdminDashboard";
 import ApplicantDashboard from "./ApplicantDashboard";
+import JudgeDashboard from "./JudgeDashboard";
 import SubJudgeDashboard from "./SubJudgeDashboard";
 
 type DashboardGateProps = {
   role: Role;
+  userName: string;
+  userEmail: string;
   entrantData: EntrantDashboardData | null;
   subJudgeData: SubJudgeDashboardData | null;
+  judgeData: JudgeDashboardData | null;
 };
 
 export default function DashboardGate({
   role,
+  userName,
+  userEmail,
   entrantData,
   subJudgeData,
+  judgeData,
 }: DashboardGateProps) {
   const handleSignOut = async () => {
     await signOut({
@@ -46,6 +55,36 @@ export default function DashboardGate({
         <div className="max-w-5xl mx-auto px-3 sm:px-6">
           <SubJudgeDashboard
             data={subJudgeData}
+            onSignOut={handleSignOut}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  if (role === "JUDGE" && judgeData) {
+    return (
+      <section className="py-10 md:py-12 font-sans">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6">
+          <JudgeDashboard
+            userName={userName}
+            userEmail={userEmail}
+            data={judgeData}
+            onSignOut={handleSignOut}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  if (role === "ADMIN" && judgeData) {
+    return (
+      <section className="py-10 md:py-12 font-sans">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6">
+          <AdminDashboard
+            userName={userName}
+            userEmail={userEmail}
+            data={judgeData}
             onSignOut={handleSignOut}
           />
         </div>

@@ -520,9 +520,9 @@ export default function HeadJudgeDashboard({
       {/* Sub-judge submission status */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Sub-judge submissions</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Sub-judge selections</h2>
           <p className="text-base text-slate-600 mt-0.5">
-            {submittedCount} of {HEAD_JUDGE_TOTAL_SUB_JUDGES} sub-judges have submitted
+            {submittedCount} of {HEAD_JUDGE_TOTAL_SUB_JUDGES} sub-judges have forwarded their selections
           </p>
         </div>
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -550,7 +550,7 @@ export default function HeadJudgeDashboard({
       <div className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">All entries</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Entries</h2>
             <p className="text-base text-slate-600 mt-0.5">
               {allEntries.length} books across the competition
             </p>
