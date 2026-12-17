@@ -38,7 +38,7 @@ async function requireMainJudgeActor() {
   return { actorUserId: user.id, mainJudgeUserId };
 }
 
-async function getSelectionContext(bookId: string) {
+async function findSelectionContext(bookId: string) {
   const book = await prisma.book.findUnique({
     where: { id: bookId },
     select: {
@@ -60,18 +60,43 @@ async function getSelectionContext(bookId: string) {
   });
 
   if (!book) {
-    throw new Error("Book not found.");
+    return null;
   }
 
   const selectionLink = book.judgements[0];
   if (!selectionLink?.selectionId || !selectionLink.selection) {
-    throw new Error("This book is not part of a filter-judge selection.");
+    return null;
   }
 
   return {
     book,
     selection: selectionLink.selection,
   };
+}
+
+async function getSelectionContext(bookId: string) {
+  const context = await findSelectionContext(bookId);
+  if (!context) {
+    const book = await prisma.book.findUnique({
+      where: { id: bookId },
+      select: { id: true },
+    });
+    if (!book) {
+      throw new Error("Book not found.");
+    }
+    throw new Error("This book is not part of a filter-judge selection.");
+  }
+  return context;
+}
+
+function isMainJudgeReceivedStatus(
+  status: string
+): status is "MAIN_RECEIVED" | "MAIN_REJECTED" | "PRIZEWINNER" {
+  return (
+    status === "MAIN_RECEIVED" ||
+    status === "MAIN_REJECTED" ||
+    status === "PRIZEWINNER"
+  );
 }
 
 async function getMainJudgeJudgement(bookId: string, mainJudgeUserId: string) {
@@ -266,12 +291,11 @@ export async function setMainJudgePrize(
           judgeId: mainJudgeUserId,
           selectionId: selection.id,
           prizeId,
-          // Guarded above: never mark selected while MAIN_REJECTED.
-          selected: book.status !== "MAIN_REJECTED",
+          selected: true,
         },
         update: {
           prizeId,
-          selected: book.status !== "MAIN_REJECTED",
+          selected: true,
           selectionId: selection.id,
         },
       }),
@@ -290,6 +314,8 @@ export async function setMainJudgePrize(
       }),
     ]);
   } else {
+    const nextStatus =
+      book.status === "MAIN_REJECTED" ? "MAIN_REJECTED" : "MAIN_RECEIVED";
     await prisma.$transaction([
       prisma.judgement.upsert({
         where: {
@@ -313,12 +339,242 @@ export async function setMainJudgePrize(
       }),
       prisma.book.update({
         where: { id: bookId },
-        data: {
-          status:
-            book.status === "MAIN_REJECTED" ? "MAIN_REJECTED" : "MAIN_RECEIVED",
+        data: { status: nextStatus },
+      }),
+    ]);
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk reset → not received. Skips books already reset or not in a selection. */
+export async function bulkMainJudgeReset(bookIds: string[]) {
+  const { mainJudgeUserId } = await requireMainJudgeActor();
+  const uniqueIds = [...new Set(bookIds)];
+
+  for (const bookId of uniqueIds) {
+    const context = await findSelectionContext(bookId);
+    if (!context) continue;
+    const { book, selection } = context;
+    if (!isMainJudgeReceivedStatus(book.status)) continue;
+
+    const nextStatus =
+      selection.status === "POSTED" ? "SUB_POSTED" : "SUB_FORWARDED";
+
+    await prisma.$transaction([
+      prisma.book.update({
+        where: { id: bookId },
+        data: { status: nextStatus },
+      }),
+      prisma.judgement.updateMany({
+        where: {
+          bookId,
+          judgeId: mainJudgeUserId,
+        },
+        data: { prizeId: null },
+      }),
+    ]);
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk mark received. Skips books already received or not in a selection. */
+export async function bulkMainJudgeMarkReceived(bookIds: string[]) {
+  await requireMainJudgeActor();
+  const uniqueIds = [...new Set(bookIds)];
+
+  for (const bookId of uniqueIds) {
+    const context = await findSelectionContext(bookId);
+    if (!context) continue;
+    const { book } = context;
+
+    if (
+      book.status !== "SUB_FORWARDED" &&
+      book.status !== "SUB_POSTED" &&
+      book.status !== "MAIN_REJECTED" &&
+      book.status !== "PRIZEWINNER" &&
+      book.status !== "MAIN_RECEIVED"
+    ) {
+      continue;
+    }
+
+    if (book.status === "MAIN_RECEIVED") continue;
+
+    await prisma.book.update({
+      where: { id: bookId },
+      data: { status: "MAIN_RECEIVED" },
+    });
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk reject. Skips already rejected or not in a selection. Forces receive first if needed. */
+export async function bulkMainJudgeReject(bookIds: string[]) {
+  const { mainJudgeUserId } = await requireMainJudgeActor();
+  const uniqueIds = [...new Set(bookIds)];
+
+  for (const bookId of uniqueIds) {
+    const context = await findSelectionContext(bookId);
+    if (!context) continue;
+    const { book, selection } = context;
+    if (book.status === "MAIN_REJECTED") continue;
+
+    if (
+      book.status !== "SUB_FORWARDED" &&
+      book.status !== "SUB_POSTED" &&
+      book.status !== "MAIN_RECEIVED" &&
+      book.status !== "PRIZEWINNER"
+    ) {
+      continue;
+    }
+
+    await prisma.$transaction([
+      prisma.book.update({
+        where: { id: bookId },
+        data: { status: "MAIN_REJECTED" },
+      }),
+      prisma.judgement.upsert({
+        where: {
+          bookId_judgeId: { bookId, judgeId: mainJudgeUserId },
+        },
+        create: {
+          bookId,
+          judgeId: mainJudgeUserId,
+          selectionId: selection.id,
+          selected: false,
+          prizeId: null,
+        },
+        update: {
+          selected: false,
+          selectionId: selection.id,
+          prizeId: null,
         },
       }),
     ]);
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/**
+ * Bulk prize assign/clear. Skips books not in a selection or when quantity is full.
+ * Forces receive when needed; clearing rejection when awarding a prize to a rejected book.
+ */
+export async function bulkMainJudgePrize(
+  bookIds: string[],
+  prizeId: string | null
+) {
+  const { mainJudgeUserId } = await requireMainJudgeActor();
+  const uniqueIds = [...new Set(bookIds)];
+
+  let prizeQuantity: number | null = null;
+  if (prizeId) {
+    const prize = await prisma.prize.findUnique({
+      where: { id: prizeId },
+      select: { id: true, quantity: true },
+    });
+    if (!prize) return;
+    prizeQuantity = prize.quantity;
+  }
+
+  for (const bookId of uniqueIds) {
+    const context = await findSelectionContext(bookId);
+    if (!context) continue;
+    const { book, selection } = context;
+
+    if (
+      book.status !== "SUB_FORWARDED" &&
+      book.status !== "SUB_POSTED" &&
+      book.status !== "MAIN_RECEIVED" &&
+      book.status !== "MAIN_REJECTED" &&
+      book.status !== "PRIZEWINNER"
+    ) {
+      continue;
+    }
+
+    if (prizeId) {
+      const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
+      if (existing?.prizeId === prizeId && book.status === "PRIZEWINNER") {
+        continue;
+      }
+
+      const awarded = await prisma.judgement.count({
+        where: {
+          prizeId,
+          judgeId: mainJudgeUserId,
+          bookId: { not: bookId },
+        },
+      });
+      if (prizeQuantity !== null && awarded >= prizeQuantity) continue;
+
+      // Awarding a prize clears rejection (MAIN_REJECTED → PRIZEWINNER + selected).
+      await prisma.$transaction([
+        prisma.book.update({
+          where: { id: bookId },
+          data: { status: "PRIZEWINNER" },
+        }),
+        prisma.judgement.upsert({
+          where: {
+            bookId_judgeId: { bookId, judgeId: mainJudgeUserId },
+          },
+          create: {
+            bookId,
+            judgeId: mainJudgeUserId,
+            selectionId: selection.id,
+            prizeId,
+            selected: true,
+          },
+          update: {
+            prizeId,
+            selected: true,
+            selectionId: selection.id,
+          },
+        }),
+        prisma.judgement.updateMany({
+          where: {
+            bookId,
+            judgeId: { not: mainJudgeUserId },
+            prizeId: { not: null },
+          },
+          data: { prizeId: null },
+        }),
+      ]);
+    } else {
+      if (!isMainJudgeReceivedStatus(book.status)) continue;
+      const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
+      if (!existing?.prizeId && book.status !== "PRIZEWINNER") continue;
+
+      await prisma.$transaction([
+        prisma.judgement.upsert({
+          where: {
+            bookId_judgeId: { bookId, judgeId: mainJudgeUserId },
+          },
+          create: {
+            bookId,
+            judgeId: mainJudgeUserId,
+            selectionId: selection.id,
+            prizeId: null,
+            selected: false,
+          },
+          update: {
+            prizeId: null,
+            selected: false,
+            selectionId: selection.id,
+          },
+        }),
+        prisma.book.update({
+          where: { id: bookId },
+          data: {
+            status:
+              book.status === "MAIN_REJECTED"
+                ? "MAIN_REJECTED"
+                : "MAIN_RECEIVED",
+          },
+        }),
+      ]);
+    }
   }
 
   revalidatePath("/dashboard");

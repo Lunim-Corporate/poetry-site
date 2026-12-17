@@ -10,7 +10,7 @@ export type SubJudgeDashboardBook = {
   /** Book number within the submission (e.g. "1"). */
   bookNumber: string;
   bookTitle: string;
-  /** ISO date (YYYY-MM-DD) for table display. */
+  /** ISO datetime from submission.createdAt (display truncates to date). */
   dateReceived: string;
   booksFromApplicant: number;
   bookIndexFromApplicant: number;
@@ -22,6 +22,10 @@ export type SubJudgeDashboardBook = {
   passed: boolean;
   /** Shortlist selected — status SUB_SELECTED (or later). */
   shortlisted: boolean;
+  /** Linked to this filter judge's Selection via judgement.selectionId. */
+  inSelection: boolean;
+  /** True when that Selection's status is POSTED. */
+  selectionPosted: boolean;
 };
 
 export type SubJudgeDashboardData = {

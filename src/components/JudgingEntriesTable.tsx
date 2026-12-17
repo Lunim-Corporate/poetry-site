@@ -1,14 +1,32 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, Star } from "lucide-react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ArrowDown, ArrowUp, ChevronDown, Star } from "lucide-react";
+
+type SortKey =
+  | "bookTitle"
+  | "applicantName"
+  | "reference"
+  | "enteredDate"
+  | "stageLabel"
+  | "judgeName"
+  | "statusLabel"
+  | "paymentAmountGBP";
+
+type SortDirection = "asc" | "desc";
 
 export type JudgingTableRow = {
   id: string;
   applicantName: string;
   bookTitle: string;
   reference: string;
-  /** ISO date — shown as Entry date */
+  /** ISO datetime — sorted in full; shown as Entry date (date only). */
   enteredDate: string;
   stageLabel: string;
   /** Sub-judge / main-judge status column */
@@ -23,6 +41,15 @@ export type JudgingTableRow = {
   /** Assigned filter (sub) judge */
   judgeName?: string | null;
   paymentAmountGBP?: number;
+  /** When true, this row's checkbox is disabled. */
+  checkboxDisabled?: boolean;
+  /**
+   * Main-judge primary list group. Lower comes first.
+   * 0 = in Selection (column sort applies here only)
+   * 1 = not in Selection, not filter-rejected
+   * 2 = not in Selection, filter-rejected
+   */
+  sortGroup?: 0 | 1 | 2;
 };
 
 export type JudgingEntriesTableVariant = "sub_judge" | "main_judge" | "head_judge";
@@ -35,6 +62,12 @@ export type JudgingEntriesTableProps = {
   /** Controlled selection; omit both to manage selection internally. */
   selectedIds?: string[];
   onSelectedIdsChange?: (ids: string[]) => void;
+  /** When true, checkboxes are cleared visually and cannot be changed. */
+  selectionDisabled?: boolean;
+  /** When true, column sort clicks are blocked and rows keep the given order. */
+  sortLocked?: boolean;
+  /** Called when a sort header is clicked while sortLocked. */
+  onSortLockedAttempt?: () => void;
 };
 
 function formatDate(iso: string): string {
@@ -113,24 +146,59 @@ export default function JudgingEntriesTable({
   emptyMessage = "No entries to show",
   selectedIds: selectedIdsProp,
   onSelectedIdsChange,
+  selectionDisabled = false,
+  sortLocked = false,
+  onSortLockedAttempt,
 }: JudgingEntriesTableProps) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [uncontrolledSelectedIds, setUncontrolledSelectedIds] = useState<
     Set<string>
   >(() => new Set());
+  const [sortKey, setSortKey] = useState<SortKey>("bookTitle");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const selectAllRef = useRef<HTMLInputElement>(null);
   const isSelectionControlled = selectedIdsProp !== undefined;
-  const selectedIds = isSelectionControlled
-    ? new Set(selectedIdsProp)
-    : uncontrolledSelectedIds;
+  const selectedIds = selectionDisabled
+    ? new Set<string>()
+    : isSelectionControlled
+      ? new Set(selectedIdsProp)
+      : uncontrolledSelectedIds;
   const showHeadCols = variant === "head_judge";
   const showFilterJudge = variant === "main_judge";
   const showStatusCols = variant === "sub_judge" || variant === "main_judge";
   const colCount = columnCount(variant);
-  const visibleIds = rows.map((row) => row.id);
+
+  const sortedRows = useMemo(
+    () =>
+      sortLocked ? rows : sortJudgingRows(rows, sortKey, sortDirection),
+    [rows, sortKey, sortDirection, sortLocked]
+  );
+
+  const visibleIds = sortedRows.map((row) => row.id);
+  const selectableVisibleIds = sortedRows
+    .filter((row) => !row.checkboxDisabled)
+    .map((row) => row.id);
+
+  function handleSort(key: SortKey) {
+    if (sortLocked) {
+      onSortLockedAttempt?.();
+      return;
+    }
+    if (sortKey === key) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortKey(key);
+    setSortDirection("asc");
+  }
   const allVisibleSelected =
-    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
-  const someVisibleSelected = visibleIds.some((id) => selectedIds.has(id));
+    selectableVisibleIds.length > 0 &&
+    selectableVisibleIds.every((id) => selectedIds.has(id));
+  const someVisibleSelected = selectableVisibleIds.some((id) =>
+    selectedIds.has(id)
+  );
+  const headerCheckboxDisabled =
+    selectionDisabled || selectableVisibleIds.length === 0;
 
   useEffect(() => {
     const el = selectAllRef.current;
@@ -158,15 +226,20 @@ export default function JudgingEntriesTable({
   }
 
   function setVisibleSelected(checked: boolean) {
+    if (selectionDisabled) return;
     const next = new Set(selectedIds);
-    for (const id of visibleIds) {
-      if (checked) next.add(id);
-      else next.delete(id);
+    if (checked) {
+      for (const id of selectableVisibleIds) next.add(id);
+    } else {
+      for (const id of visibleIds) next.delete(id);
     }
     commitSelectedIds(next);
   }
 
   function setRowSelected(id: string, checked: boolean) {
+    if (selectionDisabled) return;
+    const row = rows.find((item) => item.id === id);
+    if (row?.checkboxDisabled) return;
     const next = new Set(selectedIds);
     if (checked) next.add(id);
     else next.delete(id);
@@ -195,66 +268,115 @@ export default function JudgingEntriesTable({
         <thead className="bg-slate-50 border-b border-slate-200">
           <tr>
             <th className="w-10 p-0" scope="col">
-              <label className="flex h-full min-h-[2.75rem] w-full cursor-pointer items-center justify-center px-2 py-2.5">
+              <label
+                className={`flex h-full min-h-[2.75rem] w-full items-center justify-center px-2 py-2.5 ${
+                  headerCheckboxDisabled
+                    ? "cursor-not-allowed"
+                    : "cursor-pointer"
+                }`}
+              >
                 <input
                   ref={selectAllRef}
                   type="checkbox"
                   checked={allVisibleSelected}
+                  disabled={headerCheckboxDisabled}
                   onChange={(e) => setVisibleSelected(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-slate-700 focus:ring-slate-500/30"
+                  className="h-4 w-4 rounded border-slate-300 accent-slate-700 focus:ring-slate-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
                 />
                 <span className="sr-only">Select all visible entries</span>
               </label>
             </th>
-            <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-              Book title
-            </th>
-            <th
-              className={`px-3 py-2.5 font-semibold text-slate-600 ${
-                showHeadCols ? "" : "hidden md:table-cell"
-              }`}
-              scope="col"
-            >
-              Applicant
-            </th>
+            <SortableHeader
+              label="Book title"
+              columnKey="bookTitle"
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              sortLocked={sortLocked}
+              onSort={handleSort}
+            />
+            <SortableHeader
+              label="Applicant"
+              columnKey="applicantName"
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              sortLocked={sortLocked}
+              onSort={handleSort}
+              className={showHeadCols ? undefined : "hidden md:table-cell"}
+            />
             {showHeadCols ? (
               <>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-                  Reference
-                </th>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-                  Entry date
-                </th>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-                  Stage
-                </th>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-                  Judge
-                </th>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-                  Payment
-                </th>
+                <SortableHeader
+                  label="Reference"
+                  columnKey="reference"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                />
+                <SortableHeader
+                  label="Entry date"
+                  columnKey="enteredDate"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                />
+                <SortableHeader
+                  label="Stage"
+                  columnKey="stageLabel"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                />
+                <SortableHeader
+                  label="Judge"
+                  columnKey="judgeName"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                />
+                <SortableHeader
+                  label="Payment"
+                  columnKey="paymentAmountGBP"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                />
               </>
             ) : null}
             {showFilterJudge ? (
-              <th
-                className="hidden md:table-cell px-3 py-2.5 font-semibold text-slate-600"
-                scope="col"
-              >
-                Filter judge
-              </th>
+              <SortableHeader
+                label="Filter judge"
+                columnKey="judgeName"
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                sortLocked={sortLocked}
+                onSort={handleSort}
+                className="hidden md:table-cell"
+              />
             ) : null}
             {showStatusCols ? (
               <>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-                  Status
-                </th>
-                <th
-                  className="hidden md:table-cell px-3 py-2.5 font-semibold text-slate-600"
-                  scope="col"
-                >
-                  Entry date
-                </th>
+                <SortableHeader
+                  label="Status"
+                  columnKey="statusLabel"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                />
+                <SortableHeader
+                  label="Entry date"
+                  columnKey="enteredDate"
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  sortLocked={sortLocked}
+                  onSort={handleSort}
+                  className="hidden md:table-cell"
+                />
               </>
             ) : null}
             <th className="w-10 px-2 py-2.5" scope="col">
@@ -263,7 +385,7 @@ export default function JudgingEntriesTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {rows.map((row) => {
+          {sortedRows.map((row) => {
             const expanded = expandedIds.has(row.id);
             return (
               <TableRowGroup
@@ -271,6 +393,9 @@ export default function JudgingEntriesTable({
                 row={row}
                 expanded={expanded}
                 selected={selectedIds.has(row.id)}
+                selectionDisabled={
+                  selectionDisabled || Boolean(row.checkboxDisabled)
+                }
                 variant={variant}
                 showHeadCols={showHeadCols}
                 showFilterJudge={showFilterJudge}
@@ -290,10 +415,145 @@ export default function JudgingEntriesTable({
   );
 }
 
+function compareSortValues(
+  left: string | number,
+  right: string | number,
+  direction: SortDirection
+): number {
+  const factor = direction === "asc" ? 1 : -1;
+  if (typeof left === "number" && typeof right === "number") {
+    return (left - right) * factor;
+  }
+  return (
+    String(left).localeCompare(String(right), undefined, {
+      sensitivity: "base",
+      numeric: true,
+    }) * factor
+  );
+}
+
+function sortRowsByKey(
+  rows: JudgingTableRow[],
+  key: SortKey,
+  direction: SortDirection
+): JudgingTableRow[] {
+  return [...rows].sort((a, b) =>
+    compareSortValues(sortValue(a, key), sortValue(b, key), direction)
+  );
+}
+
+function sortJudgingRows(
+  rows: JudgingTableRow[],
+  key: SortKey,
+  direction: SortDirection
+): JudgingTableRow[] {
+  const usesSortGroups = rows.some((row) => row.sortGroup !== undefined);
+  if (!usesSortGroups) {
+    return sortRowsByKey(rows, key, direction);
+  }
+
+  const inSelection: JudgingTableRow[] = [];
+  const notRejected: JudgingTableRow[] = [];
+  const rejected: JudgingTableRow[] = [];
+
+  for (const row of rows) {
+    if (row.sortGroup === 0) inSelection.push(row);
+    else if (row.sortGroup === 2) rejected.push(row);
+    else notRejected.push(row);
+  }
+
+  return [
+    ...sortRowsByKey(inSelection, key, direction),
+    ...sortRowsByKey(notRejected, "bookTitle", "asc"),
+    ...sortRowsByKey(rejected, "bookTitle", "asc"),
+  ];
+}
+
+function sortValue(
+  row: JudgingTableRow,
+  key: SortKey
+): string | number {
+  switch (key) {
+    case "bookTitle":
+      return row.bookTitle;
+    case "applicantName":
+      return row.applicantName;
+    case "reference":
+      return row.reference;
+    case "enteredDate":
+      return row.enteredDate;
+    case "stageLabel":
+      return row.stageLabel;
+    case "judgeName":
+      return row.judgeName?.trim() || "";
+    case "statusLabel":
+      return row.statusLabel ?? "";
+    case "paymentAmountGBP":
+      return row.paymentAmountGBP ?? Number.NEGATIVE_INFINITY;
+  }
+}
+
+function SortableHeader({
+  label,
+  columnKey,
+  sortKey,
+  sortDirection,
+  sortLocked = false,
+  onSort,
+  className,
+}: {
+  label: string;
+  columnKey: SortKey;
+  sortKey: SortKey;
+  sortDirection: SortDirection;
+  sortLocked?: boolean;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}) {
+  const active = !sortLocked && sortKey === columnKey;
+  return (
+    <th
+      className={`p-0 ${className ?? ""}`}
+      scope="col"
+      aria-sort={
+        active
+          ? sortDirection === "asc"
+            ? "ascending"
+            : "descending"
+          : "none"
+      }
+    >
+      <button
+        type="button"
+        onClick={() => onSort(columnKey)}
+        className="flex h-full min-h-[2.75rem] w-full items-center gap-1 px-3 py-2.5 text-left font-semibold text-slate-600 hover:bg-slate-100/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-400"
+      >
+        <span>{label}</span>
+        {active ? (
+          sortDirection === "asc" ? (
+            <ArrowUp
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={2.5}
+              aria-hidden
+            />
+          ) : (
+            <ArrowDown
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={2.5}
+              aria-hidden
+            />
+          )
+        ) : null}
+      </button>
+    </th>
+  );
+}
+
 function TableRowGroup({
   row,
   expanded,
   selected,
+  selectionDisabled,
   variant,
   showHeadCols,
   showFilterJudge,
@@ -306,6 +566,7 @@ function TableRowGroup({
   row: JudgingTableRow;
   expanded: boolean;
   selected: boolean;
+  selectionDisabled: boolean;
   variant: JudgingEntriesTableVariant;
   showHeadCols: boolean;
   showFilterJudge: boolean;
@@ -341,12 +602,17 @@ function TableRowGroup({
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
         >
-          <label className="flex h-full min-h-[2.75rem] w-full cursor-pointer items-center justify-center px-2 py-2.5">
+          <label
+            className={`flex h-full min-h-[2.75rem] w-full items-center justify-center px-2 py-2.5 ${
+              selectionDisabled ? "cursor-not-allowed" : "cursor-pointer"
+            }`}
+          >
             <input
               type="checkbox"
               checked={selected}
+              disabled={selectionDisabled}
               onChange={(e) => onSelectedChange(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-slate-700 focus:ring-slate-500/30"
+              className="h-4 w-4 rounded border-slate-300 accent-slate-700 focus:ring-slate-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
             />
             <span className="sr-only">Select {row.bookTitle}</span>
           </label>

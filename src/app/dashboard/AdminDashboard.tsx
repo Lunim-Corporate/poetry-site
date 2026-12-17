@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   LONGLIST_CAP,
   PRIZE_CAP,
@@ -25,6 +25,10 @@ import JudgingEntriesTable, {
   type JudgingTableRow,
 } from "@/components/JudgingEntriesTable";
 import {
+  bulkMainJudgeMarkReceived,
+  bulkMainJudgePrize,
+  bulkMainJudgeReject,
+  bulkMainJudgeReset,
   saveMainJudgeReview,
   setMainJudgePrize,
   setMainJudgeReceived,
@@ -62,7 +66,7 @@ type StatusFilter =
   | "winner";
 
 const inputClassName =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A]";
 
 const selectClassName =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] appearance-none bg-[length:16px_16px] bg-[position:right_8px_center] bg-no-repeat pr-8 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed";
@@ -75,30 +79,31 @@ const textareaClassName =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] min-h-[112px] resize-y";
 
 function statusLabelForBook(
-  status: BookStatus,
+  book: JudgeDashboardBook,
   prizeName?: string | null
 ): string {
-  switch (status) {
+  if (book.inSelection) {
+    if (book.status === "MAIN_RECEIVED") return "Received";
+    if (book.status === "MAIN_REJECTED") return "Rejected";
+    if (book.status === "PRIZEWINNER") {
+      return prizeName?.trim() || "Prizewinner";
+    }
+    return book.selectionStatus === "POSTED"
+      ? "Filter posted"
+      : "Filter forwarded";
+  }
+
+  switch (book.status) {
     case "SUBMITTED":
       return "Not received";
     case "SUB_RECEIVED":
       return "Filter received";
     case "SUB_SELECTED":
-      return "Filter favourite";
-    case "SUB_FORWARDED":
       return "Filter selected";
-    case "SUB_POSTED":
-      return "Filter posted";
     case "SUB_REJECTED":
       return "Filter rejected";
-    case "MAIN_RECEIVED":
-      return "Received";
-    case "MAIN_REJECTED":
-      return "Rejected";
-    case "PRIZEWINNER":
-      return prizeName?.trim() || "Prizewinner";
     default:
-      return status;
+      return book.status;
   }
 }
 
@@ -194,9 +199,15 @@ function bookToRow(
     reference: formatEntryReference(book.reference, book.bookNumber),
     enteredDate: book.dateReceived,
     stageLabel: "",
-    statusLabel: statusLabelForBook(book.status, prizeName),
+    statusLabel: statusLabelForBook(book, prizeName),
     statusTone: statusToneForBook(book.status, book.inSelection),
     judgeName: book.filterJudgeName,
+    checkboxDisabled: !book.inSelection,
+    sortGroup: book.inSelection
+      ? 0
+      : book.status === "SUB_REJECTED"
+        ? 2
+        : 1,
   };
 }
 
@@ -248,7 +259,15 @@ export default function AdminDashboard({
   const [mainReviewDrafts, setMainReviewDrafts] = useState<
     Record<string, string>
   >({});
-  const [isPending, startTransition] = useTransition();
+  const [pendingBookIds, setPendingBookIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [bulkPendingAction, setBulkPendingAction] = useState<
+    "reset" | "received" | "reject" | "prize" | null
+  >(null);
+  const bulkPending = bulkPendingAction !== null;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkPrizeChoice, setBulkPrizeChoice] = useState("");
   const [actionError, setActionError] = useState("");
 
   const allEntries = MOCK_ORGANISER_ENTRIES;
@@ -337,9 +356,14 @@ export default function AdminDashboard({
       return false;
     });
 
-    list = [...list].sort((a, b) =>
-      a.dateReceived.localeCompare(b.dateReceived)
-    );
+    list = [...list].sort((a, b) => {
+      const groupA = a.inSelection ? 0 : a.status === "SUB_REJECTED" ? 2 : 1;
+      const groupB = b.inSelection ? 0 : b.status === "SUB_REJECTED" ? 2 : 1;
+      if (groupA !== groupB) return groupA - groupB;
+      return a.bookTitle.localeCompare(b.bookTitle, undefined, {
+        sensitivity: "base",
+      });
+    });
 
     return list;
   }, [
@@ -350,6 +374,16 @@ export default function AdminDashboard({
     statusFilter,
     prizeNameById,
   ]);
+
+  useEffect(() => {
+    const visibleSelectable = new Set(
+      filteredBooks.filter((book) => book.inSelection).map((book) => book.id)
+    );
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => visibleSelectable.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [filteredBooks]);
 
   const tableRows = useMemo(
     () => filteredBooks.map((book) => bookToRow(book, prizeNameById)),
@@ -418,18 +452,93 @@ export default function AdminDashboard({
     setReviewOpen(false);
   }
 
-  function runAction(action: () => Promise<void>) {
+  function runAction(
+    action: () => Promise<void>,
+    options?: {
+      bookId?: string;
+      bulkAction?: "reset" | "received" | "reject" | "prize";
+    }
+  ) {
     setActionError("");
-    startTransition(async () => {
-      try {
-        await action();
-      } catch (error) {
+    const bookId = options?.bookId;
+    const bulkAction = options?.bulkAction;
+
+    if (bookId) {
+      setPendingBookIds((prev) => {
+        const next = new Set(prev);
+        next.add(bookId);
+        return next;
+      });
+    }
+    if (bulkAction) setBulkPendingAction(bulkAction);
+
+    void action()
+      .catch((error: unknown) => {
         setActionError(
           error instanceof Error ? error.message : "Something went wrong."
         );
-      }
+      })
+      .finally(() => {
+        if (bookId) {
+          setPendingBookIds((prev) => {
+            const next = new Set(prev);
+            next.delete(bookId);
+            return next;
+          });
+        }
+        if (bulkAction) setBulkPendingAction(null);
+      });
+  }
+
+  function runBulkAction(
+    key: "reset" | "received" | "reject" | "prize",
+    action: (ids: string[]) => Promise<void>
+  ) {
+    if (bulkPending || selectedIds.length === 0) return;
+    const ids = [...selectedIds];
+    setActionError("");
+    runAction(
+      async () => {
+        await Promise.all([
+          action(ids),
+          new Promise<void>((resolve) => {
+            window.setTimeout(resolve, 500);
+          }),
+        ]);
+      },
+      { bulkAction: key }
+    );
+  }
+
+  function bulkReset() {
+    runBulkAction("reset", async (ids) => {
+      await bulkMainJudgeReset(ids);
     });
   }
+
+  function bulkMarkReceived() {
+    runBulkAction("received", async (ids) => {
+      await bulkMainJudgeMarkReceived(ids);
+    });
+  }
+
+  function bulkReject() {
+    runBulkAction("reject", async (ids) => {
+      await bulkMainJudgeReject(ids);
+    });
+  }
+
+  function bulkPlace() {
+    if (!bulkPrizeChoice) return;
+    const prizeId = bulkPrizeChoice;
+    runBulkAction("prize", async (ids) => {
+      await bulkMainJudgePrize(ids, prizeId);
+      setBulkPrizeChoice("");
+    });
+  }
+
+  const bulkActionButtonClass =
+    "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border-2 border-slate-300 text-slate-600 hover:border-[#23100A] hover:text-[#23100A] transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
   function getMainReviewText(book: JudgeDashboardBook) {
     return mainReviewDrafts[book.id] ?? book.mainReview;
@@ -529,12 +638,15 @@ export default function AdminDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  if (isPending) return;
-                  runAction(async () => {
-                    await setMainJudgeReceived(book.id, !mainReceived);
-                  });
+                  if (pendingBookIds.has(book.id)) return;
+                  runAction(
+                    async () => {
+                      await setMainJudgeReceived(book.id, !mainReceived);
+                    },
+                    { bookId: book.id }
+                  );
                 }}
-                disabled={isPending}
+                disabled={pendingBookIds.has(book.id)}
                 aria-pressed={mainReceived}
                 className={receivedButtonClass}
               >
@@ -545,12 +657,15 @@ export default function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => {
-                      if (isPending) return;
-                      runAction(async () => {
-                        await setMainJudgeRejected(book.id, !rejected);
-                      });
+                      if (pendingBookIds.has(book.id)) return;
+                      runAction(
+                        async () => {
+                          await setMainJudgeRejected(book.id, !rejected);
+                        },
+                        { bookId: book.id }
+                      );
                     }}
-                    disabled={isPending}
+                    disabled={pendingBookIds.has(book.id)}
                     className={rejectButtonClass}
                   >
                     {rejected ? "Rejected" : "Reject"}
@@ -559,12 +674,15 @@ export default function AdminDashboard({
                     <select
                       id={`prize-${book.id}`}
                       value={book.prizeId ?? ""}
-                      disabled={isPending}
+                      disabled={pendingBookIds.has(book.id)}
                       onChange={(e) => {
                         const value = e.target.value;
-                        runAction(async () => {
-                          await setMainJudgePrize(book.id, value || null);
-                        });
+                        runAction(
+                          async () => {
+                            await setMainJudgePrize(book.id, value || null);
+                          },
+                          { bookId: book.id }
+                        );
                       }}
                       className={`${selectClassName} min-w-[12rem] border-2 h-[2.5rem] box-border`}
                       style={selectChevronStyle}
@@ -620,14 +738,17 @@ export default function AdminDashboard({
                   }))
                 }
                 onBlur={() => {
-                  if (isPending) return;
+                  if (pendingBookIds.has(book.id)) return;
                   const draft = mainReviewDrafts[book.id] ?? book.mainReview;
                   if (draft.trim() === book.mainReview.trim()) return;
-                  runAction(async () => {
-                    await saveMainJudgeReview(book.id, draft);
-                  });
+                  runAction(
+                    async () => {
+                      await saveMainJudgeReview(book.id, draft);
+                    },
+                    { bookId: book.id }
+                  );
                 }}
-                disabled={isPending}
+                disabled={pendingBookIds.has(book.id)}
                 className={`${textareaClassName} disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed`}
               />
             </div>
@@ -856,14 +977,105 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        <p className="text-sm text-slate-600">
-          Showing {filteredBooks.length} of {allBooks.length} entries
-        </p>
+        <div className="flex flex-wrap items-center gap-3 min-h-[2.625rem]">
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap gap-2 items-center">
+              <button
+                type="button"
+                onClick={bulkReset}
+                disabled={bulkPending}
+                aria-busy={bulkPendingAction === "reset"}
+                className={bulkActionButtonClass}
+              >
+                <BulkControlLabel
+                  pending={bulkPendingAction === "reset"}
+                  label="Reset"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={bulkMarkReceived}
+                disabled={bulkPending}
+                aria-busy={bulkPendingAction === "received"}
+                className={bulkActionButtonClass}
+              >
+                <BulkControlLabel
+                  pending={bulkPendingAction === "received"}
+                  label="Mark as received"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={bulkReject}
+                disabled={bulkPending}
+                aria-busy={bulkPendingAction === "reject"}
+                className={bulkActionButtonClass}
+              >
+                <BulkControlLabel
+                  pending={bulkPendingAction === "reject"}
+                  label="Reject"
+                />
+              </button>
+              <div className="inline-flex flex-nowrap items-center gap-2 shrink-0">
+                <select
+                  id="bulk-prize"
+                  value={bulkPrizeChoice}
+                  disabled={bulkPending}
+                  onChange={(e) => {
+                    setBulkPrizeChoice(e.target.value);
+                  }}
+                  className={`${selectClassName} min-w-[12rem] border-2 h-[2.5rem] box-border`}
+                  style={selectChevronStyle}
+                  aria-label="Prize"
+                >
+                  <option value="">Select placement...</option>
+                  {prizes.map((prize) => {
+                    const awarded = allBooks.filter(
+                      (book) => book.prizeId === prize.id
+                    ).length;
+                    const usedUp = awarded >= prize.quantity;
+                    return (
+                      <option
+                        key={prize.id}
+                        value={prize.id}
+                        disabled={usedUp && bulkPrizeChoice !== prize.id}
+                      >
+                        {prize.name}
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  onClick={bulkPlace}
+                  disabled={bulkPending || !bulkPrizeChoice}
+                  aria-busy={bulkPendingAction === "prize"}
+                  className={bulkActionButtonClass}
+                >
+                  <BulkControlLabel
+                    pending={bulkPendingAction === "prize"}
+                    label="Place"
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+          <p className="text-sm text-slate-600">
+            {selectedIds.length > 0
+              ? filteredBooks.length === allBooks.length ||
+                selectedIds.length === filteredBooks.length
+                ? `${selectedIds.length} selected out of ${allBooks.length} books`
+                : `${selectedIds.length} selected out of ${filteredBooks.length} listed out of ${allBooks.length} books`
+              : `Listing ${filteredBooks.length} of ${allBooks.length} books`}
+          </p>
+        </div>
 
         <JudgingEntriesTable
           rows={tableRows}
           variant="main_judge"
           emptyMessage="No entries match your filters"
+          selectedIds={selectedIds}
+          onSelectedIdsChange={setSelectedIds}
           renderExpanded={renderExpanded}
         />
       </div>
@@ -1081,6 +1293,34 @@ function PlacementGroup({
         </ul>
       )}
     </div>
+  );
+}
+
+function BulkControlSpinner() {
+  return (
+    <span
+      className="h-4 w-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
+      aria-hidden
+    />
+  );
+}
+
+function BulkControlLabel({
+  pending,
+  label,
+}: {
+  pending: boolean;
+  label: ReactNode;
+}) {
+  return (
+    <span className="relative inline-flex items-center justify-center gap-1.5">
+      <span className={pending ? "invisible" : undefined}>{label}</span>
+      {pending && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <BulkControlSpinner />
+        </span>
+      )}
+    </span>
   );
 }
 

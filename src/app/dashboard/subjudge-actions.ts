@@ -96,6 +96,16 @@ export async function saveSubJudgeReview(bookId: string, feedback: string) {
   revalidatePath("/dashboard");
 }
 
+function isEditableStatus(status: BookStatus): boolean {
+  return !(
+    status === "SUB_FORWARDED" ||
+    status === "SUB_POSTED" ||
+    status === "MAIN_RECEIVED" ||
+    status === "MAIN_REJECTED" ||
+    status === "PRIZEWINNER"
+  );
+}
+
 export async function setSubJudgeReceived(
   bookId: string,
   received: boolean
@@ -131,6 +141,180 @@ export async function setSubJudgeReceived(
         where: { bookId, judgeId: userId },
         data: {
           selected: false,
+          judgedAt: null,
+        },
+      }),
+    ]);
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk reset → SUBMITTED. Skips books already reset or locked. Never throws per-book. */
+export async function bulkSubJudgeReset(bookIds: string[]) {
+  const { userId, judgeProfileId } = await requireSubJudge();
+  const uniqueIds = [...new Set(bookIds)];
+
+  for (const bookId of uniqueIds) {
+    const book = await prisma.book.findFirst({
+      where: {
+        id: bookId,
+        submission: { assignedJudgeId: judgeProfileId },
+      },
+      select: { id: true, status: true },
+    });
+    if (!book || !isEditableStatus(book.status)) continue;
+    if (book.status === "SUBMITTED") continue;
+    if (
+      book.status !== "SUB_RECEIVED" &&
+      book.status !== "SUB_REJECTED" &&
+      book.status !== "SUB_SELECTED"
+    ) {
+      continue;
+    }
+
+    await prisma.$transaction([
+      prisma.book.update({
+        where: { id: bookId },
+        data: { status: "SUBMITTED" },
+      }),
+      prisma.judgement.updateMany({
+        where: { bookId, judgeId: userId },
+        data: {
+          selected: false,
+          judgedAt: null,
+        },
+      }),
+    ]);
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk mark received. Skips books already received or locked. Never throws per-book. */
+export async function bulkSubJudgeMarkReceived(bookIds: string[]) {
+  const { judgeProfileId } = await requireSubJudge();
+  const uniqueIds = [...new Set(bookIds)];
+
+  for (const bookId of uniqueIds) {
+    const book = await prisma.book.findFirst({
+      where: {
+        id: bookId,
+        submission: { assignedJudgeId: judgeProfileId },
+      },
+      select: { id: true, status: true },
+    });
+    if (!book || !isEditableStatus(book.status)) continue;
+    if (book.status !== "SUBMITTED") continue;
+
+    await prisma.book.update({
+      where: { id: bookId },
+      data: { status: "SUB_RECEIVED" },
+    });
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk reject → SUB_REJECTED. Skips already rejected or locked. Never throws per-book. */
+export async function bulkSubJudgeReject(bookIds: string[]) {
+  const { userId, judgeProfileId } = await requireSubJudge();
+  const uniqueIds = [...new Set(bookIds)];
+
+  for (const bookId of uniqueIds) {
+    const book = await prisma.book.findFirst({
+      where: {
+        id: bookId,
+        submission: { assignedJudgeId: judgeProfileId },
+      },
+      select: { id: true, status: true },
+    });
+    if (!book || !isEditableStatus(book.status)) continue;
+    if (book.status === "SUB_REJECTED") continue;
+
+    const existing = await prisma.judgement.findUnique({
+      where: {
+        bookId_judgeId: { bookId, judgeId: userId },
+      },
+    });
+
+    await prisma.$transaction([
+      prisma.book.update({
+        where: { id: bookId },
+        data: { status: "SUB_REJECTED" },
+      }),
+      prisma.judgement.upsert({
+        where: {
+          bookId_judgeId: { bookId, judgeId: userId },
+        },
+        create: {
+          bookId,
+          judgeId: userId,
+          subReview: existing?.subReview ?? null,
+          judgedAt: new Date(),
+          selected: false,
+        },
+        update: {
+          judgedAt: new Date(),
+          selected: false,
+        },
+      }),
+    ]);
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/** Bulk select → SUB_SELECTED. Skips already selected, full shortlist, or locked. Never throws per-book. */
+export async function bulkSubJudgeSelect(bookIds: string[]) {
+  const { userId, judgeProfileId } = await requireSubJudge();
+  const uniqueIds = [...new Set(bookIds)];
+  const capacity = getBooksPerSelection();
+
+  for (const bookId of uniqueIds) {
+    const book = await prisma.book.findFirst({
+      where: {
+        id: bookId,
+        submission: { assignedJudgeId: judgeProfileId },
+      },
+      select: { id: true, status: true },
+    });
+    if (!book || !isEditableStatus(book.status)) continue;
+    if (book.status === "SUB_SELECTED") continue;
+
+    const selectedCount = await prisma.book.count({
+      where: {
+        id: { not: bookId },
+        status: "SUB_SELECTED",
+        submission: { assignedJudgeId: judgeProfileId },
+      },
+    });
+    if (selectedCount >= capacity) continue;
+
+    const existing = await prisma.judgement.findUnique({
+      where: {
+        bookId_judgeId: { bookId, judgeId: userId },
+      },
+    });
+
+    await prisma.$transaction([
+      prisma.book.update({
+        where: { id: bookId },
+        data: { status: "SUB_SELECTED" },
+      }),
+      prisma.judgement.upsert({
+        where: {
+          bookId_judgeId: { bookId, judgeId: userId },
+        },
+        create: {
+          bookId,
+          judgeId: userId,
+          subReview: existing?.subReview ?? null,
+          judgedAt: null,
+          selected: true,
+        },
+        update: {
+          selected: true,
           judgedAt: null,
         },
       }),

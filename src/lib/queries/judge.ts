@@ -139,7 +139,7 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
         reference: book.submission.reference,
         bookNumber: book.reference,
         bookTitle: book.title,
-        dateReceived: book.submission.createdAt.toISOString().slice(0, 10),
+        dateReceived: book.submission.createdAt.toISOString(),
         status: book.status,
         filterJudgeId: book.submission.assignedJudge?.id ?? null,
         filterJudgeName: book.submission.assignedJudge?.user.name ?? null,

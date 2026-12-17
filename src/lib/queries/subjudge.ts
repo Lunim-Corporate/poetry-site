@@ -65,6 +65,10 @@ export async function getSubJudgeDashboardData(
           where: { judgeId: userId },
           select: {
             subReview: true,
+            selectionId: true,
+            selection: {
+              select: { status: true },
+            },
           },
           take: 1,
         },
@@ -97,12 +101,15 @@ export async function getSubJudgeDashboardData(
     const bookIndexFromApplicant = siblingIds.indexOf(book.id) + 1;
     const received = book.status !== "SUBMITTED";
     const passed = book.status === "SUB_REJECTED";
+    const inSelection = Boolean(judgement?.selectionId);
+    const selectionPosted = judgement?.selection?.status === "POSTED";
     const shortlisted =
       book.status === "SUB_SELECTED" ||
       book.status === "SUB_FORWARDED" ||
       book.status === "SUB_POSTED" ||
       book.status === "MAIN_RECEIVED" ||
-      book.status === "PRIZEWINNER";
+      book.status === "PRIZEWINNER" ||
+      inSelection;
 
     return {
       id: book.id,
@@ -110,7 +117,7 @@ export async function getSubJudgeDashboardData(
       reference: book.submission.reference,
       bookNumber: book.reference,
       bookTitle: book.title,
-      dateReceived: book.submission.createdAt.toISOString().slice(0, 10),
+      dateReceived: book.submission.createdAt.toISOString(),
       booksFromApplicant: siblingIds.length,
       bookIndexFromApplicant: Math.max(bookIndexFromApplicant, 1),
       status: book.status,
@@ -118,6 +125,8 @@ export async function getSubJudgeDashboardData(
       received,
       passed,
       shortlisted,
+      inSelection,
+      selectionPosted,
     };
   });
 

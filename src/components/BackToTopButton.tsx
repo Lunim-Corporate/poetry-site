@@ -1,11 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 export default function BackToTopButton() {
+  const pathname = usePathname();
   const [visible, setVisible] = useState(false);
+  const hiddenOnDashboard =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 
   useEffect(() => {
+    if (hiddenOnDashboard) {
+      setVisible(false);
+      return;
+    }
+
     const onScroll = () => {
       setVisible(window.scrollY > 300);
     };
@@ -13,13 +22,13 @@ export default function BackToTopButton() {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [hiddenOnDashboard]);
 
   const onClick = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  if (!visible) {
+  if (hiddenOnDashboard || !visible) {
     return null;
   }
 

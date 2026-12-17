@@ -23,7 +23,7 @@ export type JudgeDashboardBook = {
   /** Book number within the submission (e.g. "1"). */
   bookNumber: string;
   bookTitle: string;
-  /** ISO date (YYYY-MM-DD) for table display. */
+  /** ISO datetime from submission.createdAt (display truncates to date). */
   dateReceived: string;
   status: BookStatus;
   filterJudgeId: string | null;
