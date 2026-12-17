@@ -2075,34 +2075,34 @@ export interface PrizeSectionSliceDefaultPrimary {
   >;
 
   /**
-   * Children's Prize Title field in *PrizeSection → Default → Primary*
+   * Runners-Up Prize Title field in *PrizeSection → Default → Primary*
    *
    * - **Field Type**: Text
-   * - **Placeholder**: Children's Prize
-   * - **API ID Path**: prize_section.default.primary.childrens_prize_title
+   * - **Placeholder**: Runners-Up Prize
+   * - **API ID Path**: prize_section.default.primary.runners_up_prize_title
    * - **Documentation**: https://prismic.io/docs/fields/text
    */
-  childrens_prize_title: prismic.KeyTextField;
+  runners_up_prize_title: prismic.KeyTextField;
 
   /**
-   * Children's Prize Amount (£) field in *PrizeSection → Default → Primary*
+   * Runners-Up Prize Amount (£) field in *PrizeSection → Default → Primary*
    *
    * - **Field Type**: Number
    * - **Placeholder**: 200
-   * - **API ID Path**: prize_section.default.primary.childrens_prize_amount
+   * - **API ID Path**: prize_section.default.primary.runners_up_prize_amount
    * - **Documentation**: https://prismic.io/docs/fields/number
    */
-  childrens_prize_amount: prismic.NumberField;
+  runners_up_prize_amount: prismic.NumberField;
 
   /**
-   * Children's Prize Description field in *PrizeSection → Default → Primary*
+   * Runners-Up Prize Description field in *PrizeSection → Default → Primary*
    *
    * - **Field Type**: Rich Text
    * - **Placeholder**: *None*
-   * - **API ID Path**: prize_section.default.primary.childrens_prize_description
+   * - **API ID Path**: prize_section.default.primary.runners_up_prize_description
    * - **Documentation**: https://prismic.io/docs/fields/rich-text
    */
-  childrens_prize_description: prismic.RichTextField;
+  runners_up_prize_description: prismic.RichTextField;
 
   /**
    * Benefits Section Title field in *PrizeSection → Default → Primary*

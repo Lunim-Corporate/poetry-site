@@ -45,17 +45,17 @@
 					}
 				]
 			},
-			"childrens_prize_title": {
+			"runners_up_prize_title": {
 				"__TYPE__": "FieldContent",
 				"value": "tell",
 				"type": "Text"
 			},
-			"childrens_prize_amount": {
+			"runners_up_prize_amount": {
 				"__TYPE__": "FieldContent",
 				"value": "81",
 				"type": "Number"
 			},
-			"childrens_prize_description": {
+			"runners_up_prize_description": {
 				"__TYPE__": "StructuredTextContent",
 				"value": [
 					{

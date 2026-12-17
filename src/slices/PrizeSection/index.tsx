@@ -23,9 +23,9 @@ export default function PrizeSection({
     section_title,
     intro_text,
     prizes,
-    childrens_prize_title,
-    childrens_prize_amount,
-    childrens_prize_description,
+    runners_up_prize_title,
+    runners_up_prize_amount,
+    runners_up_prize_description,
     benefits_title,
     benefits,
     note,
@@ -67,7 +67,7 @@ export default function PrizeSection({
                       {prize.prize_title}
                     </td>
                     <td className={`font-sans px-5 py-3 text-base font-bold w-1/2 text-left ${i === 0 ? "text-[#FFE169]" : "text-[#FFF0DD]"}`}>
-                      £{prize.prize_amount}
+                      £{Number(prize.prize_amount).toLocaleString("en-GB")}
                     </td>
                   </tr>
                 ))}
@@ -77,27 +77,29 @@ export default function PrizeSection({
         </FadeIn>
       )}
 
-      {/* Children's Prize Description */}
-      {childrens_prize_description && (
+      {/* Runners-up prize description */}
+      {runners_up_prize_description && (
         <FadeIn>
           <div className="prose prose-base max-w-none text-[#333333]">
-            <PrismicRichText field={childrens_prize_description} />
+            <PrismicRichText field={runners_up_prize_description} />
           </div>
         </FadeIn>
       )}
 
-      {/* Children's Prize Row */}
-      {childrens_prize_title && (
+      {/* Runners-up prize row */}
+      {runners_up_prize_title && (
         <FadeIn>
           <div className="rounded-lg overflow-hidden border border-[#FFE169]">
             <table className="w-full border-collapse">
               <tbody>
                 <tr className="bg-[#23100A]">
                   <td className="font-sans px-5 py-3 text-base font-bold text-[#FFF0DD] w-1/2 border-r border-[#FFE169]">
-                    {childrens_prize_title}
+                    {runners_up_prize_title}
                   </td>
                   <td className="font-sans px-5 py-3 text-base font-bold text-[#FFF0DD] w-1/2 text-left">
-                    {childrens_prize_amount != null ? `£${childrens_prize_amount}` : ""}
+                    {runners_up_prize_amount != null
+                      ? `£${Number(runners_up_prize_amount).toLocaleString("en-GB")}`
+                      : ""}
                   </td>
                 </tr>
               </tbody>

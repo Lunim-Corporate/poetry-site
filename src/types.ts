@@ -219,9 +219,9 @@ export interface PrizeSectionSliceData extends PrismicSlice {
       prize_title?: string;
       prize_amount?: number;
     }>;
-    childrens_prize_title?: string;
-    childrens_prize_amount?: number;
-    childrens_prize_description?: RichTextField;
+    runners_up_prize_title?: string;
+    runners_up_prize_amount?: number;
+    runners_up_prize_description?: RichTextField;
     benefits_title?: string;
     benefits?: Array<{
       benefit?: string;

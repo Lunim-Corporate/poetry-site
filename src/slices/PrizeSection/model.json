@@ -50,24 +50,24 @@
             }
           }
         },
-        "childrens_prize_title": {
+        "runners_up_prize_title": {
           "type": "Text",
           "config": {
-            "label": "Children's Prize Title",
-            "placeholder": "Children's Prize"
+            "label": "Runners-Up Prize Title",
+            "placeholder": "Runners-Up Prize"
           }
         },
-        "childrens_prize_amount": {
+        "runners_up_prize_amount": {
           "type": "Number",
           "config": {
-            "label": "Children's Prize Amount (£)",
+            "label": "Runners-Up Prize Amount (£)",
             "placeholder": "200"
           }
         },
-        "childrens_prize_description": {
+        "runners_up_prize_description": {
           "type": "StructuredText",
           "config": {
-            "label": "Children's Prize Description",
+            "label": "Runners-Up Prize Description",
             "placeholder": "",
             "allowTargetBlank": true,
             "multi": "paragraph,strong,em,hyperlink,list-item,o-list-item"
