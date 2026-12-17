@@ -648,7 +648,10 @@ export default function EnterPageClient({
                         setFormData({ ...formData, phoneCountryCode: e.target.value });
                         if (errors.phoneNumber) setErrors({ ...errors, phoneNumber: "" });
                       }}
-                      className="w-full px-4 py-2.5 text-base border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                      className="w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2 pr-8 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] bg-[length:16px_16px] bg-[position:right_8px_center] bg-no-repeat"
+                      style={{
+                        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
+                      }}
                     >
                       <option value="">Country code</option>
                       {PHONE_COUNTRY_CODES.map((option) => (

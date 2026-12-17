@@ -96,17 +96,26 @@ export default function JudgingEntriesTable({
 
   return (
     <div className="border border-slate-200 rounded-lg overflow-x-auto">
-      <table className="w-full text-left text-sm min-w-[640px]">
+      <table
+        className={`w-full text-left text-sm ${
+          showHeadCols ? "min-w-[640px]" : "min-w-0 md:min-w-[480px]"
+        }`}
+      >
         <thead className="bg-slate-50 border-b border-slate-200">
           <tr>
             <th className="w-10 px-2 py-2.5" scope="col">
               <span className="sr-only">Expand</span>
             </th>
             <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
-              Applicant
-            </th>
-            <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
               Book title
+            </th>
+            <th
+              className={`px-3 py-2.5 font-semibold text-slate-600 ${
+                showHeadCols ? "" : "hidden md:table-cell"
+              }`}
+              scope="col"
+            >
+              Applicant
             </th>
             {showHeadCols ? (
               <>
@@ -131,7 +140,10 @@ export default function JudgingEntriesTable({
                 <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
                   Status
                 </th>
-                <th className="px-3 py-2.5 font-semibold text-slate-600" scope="col">
+                <th
+                  className="hidden md:table-cell px-3 py-2.5 font-semibold text-slate-600"
+                  scope="col"
+                >
                   Entry date
                 </th>
               </>
@@ -210,9 +222,15 @@ function TableRowGroup({
           </span>
         </td>
         <td className="px-3 py-2.5 font-medium text-slate-900 align-middle">
+          {row.bookTitle}
+        </td>
+        <td
+          className={`px-3 py-2.5 text-slate-900 align-middle ${
+            showHeadCols ? "" : "hidden md:table-cell"
+          }`}
+        >
           {row.applicantName}
         </td>
-        <td className="px-3 py-2.5 italic text-slate-800 align-middle">{row.bookTitle}</td>
         {showHeadCols ? (
           <>
             <td className="px-3 py-2.5 font-semibold tracking-wide text-slate-600 align-middle whitespace-nowrap">
@@ -250,7 +268,7 @@ function TableRowGroup({
                 {row.statusLabel}
               </span>
             </td>
-            <td className="px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
+            <td className="hidden md:table-cell px-3 py-2.5 text-slate-600 align-middle whitespace-nowrap">
               {formatDate(row.enteredDate)}
             </td>
           </>
@@ -267,4 +285,4 @@ function TableRowGroup({
   );
 }
 
-export { formatGBP };
+export { formatDate, formatGBP };

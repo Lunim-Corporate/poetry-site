@@ -5,6 +5,7 @@ import { Star } from "lucide-react";
 
 import ShippingAddressPanel from "@/components/ShippingAddressPanel";
 import JudgingEntriesTable, {
+  formatDate,
   type JudgingTableRow,
 } from "@/components/JudgingEntriesTable";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
@@ -367,6 +368,23 @@ export default function SubJudgeDashboard({
       selectionFull ? " opacity-40 cursor-not-allowed hover:border-slate-300 hover:text-slate-600" : ""
     }`;
 
+    const entryMeta = (
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-left text-sm">
+        <dt className="md:hidden text-slate-600">Applicant:</dt>
+        <dd className="md:hidden text-left font-medium text-slate-900">
+          {row.applicantName}
+        </dd>
+        <dt className="md:hidden text-slate-600">Entry date:</dt>
+        <dd className="md:hidden text-left font-medium text-slate-900">
+          {formatDate(row.enteredDate)}
+        </dd>
+        <dt className="text-slate-600">Reference:</dt>
+        <dd className="text-left font-semibold tracking-wide text-slate-900">
+          {formatEntryReference(book.reference, book.bookNumber)}
+        </dd>
+      </dl>
+    );
+
     return (
       <div className="space-y-4 max-w-2xl">
         {multiBook && (
@@ -477,23 +495,11 @@ export default function SubJudgeDashboard({
               disabled={submitted}
               className={`${textareaClassName} disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed`}
             />
-            <p className="mt-3 text-sm text-slate-600">
-              Reference:{" "}
-              <span className="font-semibold tracking-wide text-slate-900">
-                {formatEntryReference(book.reference, book.bookNumber)}
-              </span>
-            </p>
+            <div className="mt-3">{entryMeta}</div>
           </div>
         )}
 
-        {!received && (
-          <p className="text-sm text-slate-600">
-            Reference:{" "}
-            <span className="font-semibold tracking-wide text-slate-900">
-              {formatEntryReference(book.reference, book.bookNumber)}
-            </span>
-          </p>
-        )}
+        {!received && entryMeta}
       </div>
     );
   }
@@ -538,6 +544,16 @@ export default function SubJudgeDashboard({
           >
             Submit selection
           </button>
+        </div>
+      )}
+
+      {submitted && posted && (
+        <div
+          className="border-2 border-emerald-400 rounded-xl bg-emerald-50 px-4 py-3 font-bold text-base text-emerald-800 mb-4"
+          role="status"
+        >
+          Thank you {data.judgeName.trim().split(/\s+/)[0] || data.judgeName},
+          your work here is done.
         </div>
       )}
 
@@ -604,7 +620,7 @@ export default function SubJudgeDashboard({
 
       <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm space-y-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">My entries</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Entries</h2>
           <p className="text-base text-slate-600 mt-0.5">
             Expand a row to mark received, reject, or shortlist.
           </p>
