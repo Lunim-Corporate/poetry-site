@@ -93,7 +93,60 @@ async function upsertUser(input: {
   });
 }
 
+function envFlag(name: string): string {
+  return process.env[name]?.trim().toLowerCase() ?? "";
+}
+
+/**
+ * Destructive truncate + demo data. Never run against production.
+ * Requires ALLOW_DESTRUCTIVE_DB_SEED=true even in local/dev.
+ */
+function assertDestructiveSeedAllowed() {
+  const nodeEnv = envFlag("NODE_ENV");
+  const netlifyContext = envFlag("CONTEXT");
+  const vercelEnv = envFlag("VERCEL_ENV");
+
+  if (
+    nodeEnv === "production" ||
+    netlifyContext === "production" ||
+    vercelEnv === "production"
+  ) {
+    throw new Error(
+      "Refusing to run prisma/seed.ts in a production environment (NODE_ENV / CONTEXT / VERCEL_ENV)."
+    );
+  }
+
+  if (envFlag("ALLOW_DESTRUCTIVE_DB_SEED") !== "true") {
+    throw new Error(
+      "Refusing to run prisma/seed.ts: set ALLOW_DESTRUCTIVE_DB_SEED=true in your local env to confirm this wipe-and-seed is intentional."
+    );
+  }
+}
+
+/** Wipe all app tables so seed always starts from an empty database. */
+async function clearAllTables() {
+  await prisma.$executeRawUnsafe(`
+    TRUNCATE TABLE
+      "judgements",
+      "selections",
+      "books",
+      "submissions",
+      "payment_fulfillments",
+      "checkouts",
+      "entry_prices",
+      "email_confirmation_tokens",
+      "judge_profiles",
+      "prizes",
+      "competitions",
+      "users"
+    RESTART IDENTITY CASCADE
+  `);
+}
+
 async function main() {
+  assertDestructiveSeedAllowed();
+  await clearAllTables();
+
   const passwordHash = await hash(DEMO_PASSWORD, 12);
 
   const competition = await prisma.competition.upsert({
