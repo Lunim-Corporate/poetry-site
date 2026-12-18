@@ -418,7 +418,11 @@ export interface PastWinnersYearDocumentDataWinnersItem {
    * - **Documentation**: https://prismic.io/docs/fields/select
    */
   prize_level: prismic.SelectField<
-    "1st Prize" | "2nd Prize" | "3rd Prize" | "Children's Prize"
+    | "1st Prize"
+    | "2nd Prize"
+    | "3rd Prize"
+    | "Runner-Up Prize"
+    | "Children's Prize"
   >;
 
   /**
@@ -2305,7 +2309,11 @@ export interface WinnersGridSliceDefaultPrimaryItemsItem {
    * - **Documentation**: https://prismic.io/docs/fields/select
    */
   prize_level: prismic.SelectField<
-    "1st Prize" | "2nd Prize" | "3rd Prize" | "Children's Prize"
+    | "1st Prize"
+    | "2nd Prize"
+    | "3rd Prize"
+    | "Runner-Up Prize"
+    | "Children's Prize"
   >;
 
   /**

@@ -300,6 +300,18 @@ export interface ListEntry {
 // Constants
 // ---------------------------------------------------------------------------
 
-export const PRIZE_ORDER = ["1st Prize", "2nd Prize", "3rd Prize", "Children's Prize"] as const;
+export const PRIZE_ORDER = [
+  "1st Prize",
+  "2nd Prize",
+  "3rd Prize",
+  "Runner-Up Prize",
+  "Children's Prize",
+] as const;
+
+/** Prize levels shown on past-winners grids only when that year has an entry. */
+export const OPTIONAL_PRIZE_LEVELS = [
+  "Runner-Up Prize",
+  "Children's Prize",
+] as const;
 
 export const DEFAULT_YEARS = [2025, 2024, 2023, 2022, 2021, 2020];

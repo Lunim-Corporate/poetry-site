@@ -13,7 +13,11 @@ import type {
   PastWinnersYearData,
   WinnerEntry,
 } from "@/types";
-import { DEFAULT_YEARS, PRIZE_ORDER } from "@/types";
+import {
+  DEFAULT_YEARS,
+  OPTIONAL_PRIZE_LEVELS,
+  PRIZE_ORDER,
+} from "@/types";
 import { wrapCoverWithBookLink } from "@/lib/wrapCoverWithBookLink";
 
 export const revalidate = 60;
@@ -112,20 +116,27 @@ export default async function PastWinnersPage() {
               }
 
               const winners: WinnerEntry[] = data.winners ?? [];
-              const childrenWinner = winners.find(
-                (w) => w.prize_level === "Children's Prize"
-              );
-              const hasChildrenPrize = Boolean(childrenWinner?.book_title);
-              const prizeOrder = hasChildrenPrize
-                ? PRIZE_ORDER
-                : PRIZE_ORDER.filter((level) => level !== "Children's Prize");
+              const optionalLevels = new Set<string>(OPTIONAL_PRIZE_LEVELS);
+              const prizeOrder = PRIZE_ORDER.filter((level) => {
+                if (!optionalLevels.has(level)) return true;
+                return winners.some(
+                  (w) => w.prize_level === level && Boolean(w.book_title)
+                );
+              });
 
-              const mdGridColsClass = hasChildrenPrize
-                ? "md:grid-cols-4"
-                : "md:grid-cols-3";
-              const lgGridTemplateClass = hasChildrenPrize
-                ? "lg:[grid-template-columns:1.4fr_1fr_1fr_1fr]"
-                : "lg:[grid-template-columns:1.4fr_1fr_1fr]";
+              const colCount = prizeOrder.length;
+              const mdGridColsClass =
+                colCount >= 5
+                  ? "md:grid-cols-5"
+                  : colCount === 4
+                    ? "md:grid-cols-4"
+                    : "md:grid-cols-3";
+              const lgGridTemplateClass =
+                colCount >= 5
+                  ? "lg:[grid-template-columns:1.4fr_1fr_1fr_1fr_1fr]"
+                  : colCount === 4
+                    ? "lg:[grid-template-columns:1.4fr_1fr_1fr_1fr]"
+                    : "lg:[grid-template-columns:1.4fr_1fr_1fr]";
 
               return (
                 <section

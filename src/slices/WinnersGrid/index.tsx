@@ -1,7 +1,7 @@
 import { PrismicNextImage } from "@prismicio/next";
 import { PrismicRichText } from "@prismicio/react";
 import type { WinnersGridSliceData, SliceComponentProps } from "@/types";
-import { PRIZE_ORDER } from "@/types";
+import { OPTIONAL_PRIZE_LEVELS, PRIZE_ORDER } from "@/types";
 
 const proseClasses =
   "prose prose-slate max-w-none prose-p:text-slate-600 prose-p:leading-relaxed prose-strong:text-slate-900 prose-a:text-primary prose-a:underline hover:prose-a:text-primary-light";
@@ -10,7 +10,14 @@ export default function WinnersGrid({ slice }: SliceComponentProps<WinnersGridSl
   const winners = slice.primary.items || [];
   const firstPlace = winners.find(w => w.prize_level === "1st Prize");
   const remainingWinners = winners.filter(w => w.prize_level !== "1st Prize");
-  const remainingOrder = PRIZE_ORDER.filter(l => l !== "1st Prize");
+  const optionalLevels = new Set<string>(OPTIONAL_PRIZE_LEVELS);
+  const remainingOrder = PRIZE_ORDER.filter((level) => {
+    if (level === "1st Prize") return false;
+    if (!optionalLevels.has(level)) return true;
+    return remainingWinners.some(
+      (w) => w.prize_level === level && Boolean(w.book_title)
+    );
+  });
 
   return (
     <div
