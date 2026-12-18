@@ -17,7 +17,7 @@ import {
   isCompetitionClosed,
 } from "./constants";
 import { getCurrentCompetition } from "@/lib/competition";
-import { getCompetitionEntryPrices } from "@/lib/entryPrices";
+import { getCompetitionEntryFees } from "@/lib/entryFees";
 
 export const revalidate = 60;
 
@@ -42,8 +42,8 @@ export default async function EnterPage() {
     ? getCompetitionClosedMessage(competition.startDate, competition.endDate)
     : "The competition is now closed.";
 
-  const entryPrices = competition
-    ? await getCompetitionEntryPrices(competition.id)
+  const entryFees = competition
+    ? await getCompetitionEntryFees(competition.id)
     : null;
 
   const heroSliceType = competitionClosed
@@ -73,8 +73,8 @@ export default async function EnterPage() {
       <EnterPageClient
         competitionClosed={competitionClosed}
         competitionClosedMessage={competitionClosedMessage}
-        priceSingleBook={entryPrices?.priceSingleBook ?? null}
-        priceMultipleBooks={entryPrices?.priceMultipleBooks ?? null}
+        feeSingleBook={entryFees?.feeSingleBook ?? null}
+        feeMultipleBooks={entryFees?.feeMultipleBooks ?? null}
         rulesTitle={rulesTitle}
         rulesItems={rulesItems}
         rulesCopy={rulesCopy}

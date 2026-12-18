@@ -133,7 +133,7 @@ async function clearAllTables() {
       "submissions",
       "payment_fulfillments",
       "checkouts",
-      "entry_prices",
+      "entry_fees",
       "email_confirmation_tokens",
       "judge_profiles",
       "prizes",
@@ -153,81 +153,77 @@ async function main() {
     where: { id: "00000000-0000-4000-8000-000000000001" },
     update: {
       name: "Poetic Poems",
-      description: "Local development seed for the Maya Poetry Book Awards.",
       startDate: new Date("2027-01-01"),
       endDate: new Date("2027-06-27"),
-      entryFee: 40,
     },
     create: {
       id: "00000000-0000-4000-8000-000000000001",
       name: "Poetic Poems",
-      description: "Local development seed for the Maya Poetry Book Awards.",
       startDate: new Date("2027-01-01"),
       endDate: new Date("2027-06-27"),
-      entryFee: 40,
     },
   });
 
-  // Entry price windows. Multi-book = single × (35/40), matching Standard £40 / £35.
+  // Entry fee windows. Multi-book = single × (35/40), matching Standard £40 / £35.
   // Final to_date uses 30 Jun — June has no 31st.
   const MULTI_BOOK_RATIO = 35 / 40;
-  const entryPrices = [
+  const entryFees = [
     {
       name: "Super Early",
-      priceSingleBook: 30,
+      feeSingleBook: 30,
       fromDate: new Date("2027-01-04"),
       toDate: new Date("2027-01-31"),
       isDefault: false,
     },
     {
       name: "Early Bird",
-      priceSingleBook: 35,
+      feeSingleBook: 35,
       fromDate: new Date("2027-02-01"),
       toDate: new Date("2027-03-31"),
       isDefault: false,
     },
     {
       name: "Standard",
-      priceSingleBook: 40,
+      feeSingleBook: 40,
       fromDate: new Date("2027-04-01"),
       toDate: new Date("2027-05-31"),
       isDefault: true,
     },
     {
       name: "Final",
-      priceSingleBook: 45,
+      feeSingleBook: 45,
       fromDate: new Date("2027-06-01"),
       toDate: new Date("2027-06-30"),
       isDefault: false,
     },
   ] as const;
 
-  for (const price of entryPrices) {
-    const priceMultipleBooks = Math.round(
-      price.priceSingleBook * MULTI_BOOK_RATIO
+  for (const fee of entryFees) {
+    const feeMultipleBooks = Math.round(
+      fee.feeSingleBook * MULTI_BOOK_RATIO
     );
-    await prisma.entryPrice.upsert({
+    await prisma.entryFee.upsert({
       where: {
         competitionId_name: {
           competitionId: competition.id,
-          name: price.name,
+          name: fee.name,
         },
       },
       update: {
-        priceSingleBook: price.priceSingleBook,
-        priceMultipleBooks,
-        fromDate: price.fromDate,
-        toDate: price.toDate,
-        isDefault: price.isDefault,
+        feeSingleBook: fee.feeSingleBook,
+        feeMultipleBooks,
+        fromDate: fee.fromDate,
+        toDate: fee.toDate,
+        isDefault: fee.isDefault,
       },
       create: {
         competitionId: competition.id,
-        name: price.name,
-        priceSingleBook: price.priceSingleBook,
-        priceMultipleBooks,
-        fromDate: price.fromDate,
-        toDate: price.toDate,
-        isDefault: price.isDefault,
+        name: fee.name,
+        feeSingleBook: fee.feeSingleBook,
+        feeMultipleBooks,
+        fromDate: fee.fromDate,
+        toDate: fee.toDate,
+        isDefault: fee.isDefault,
       },
     });
   }

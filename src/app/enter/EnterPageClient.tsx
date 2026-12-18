@@ -62,10 +62,10 @@ const PHONE_COUNTRY_CODES = [
   { value: "+20", label: "Egypt (+20)" },
 ];
 
-function buildBookPrices(priceSingle: number, priceMultiple: number) {
+function buildBookPrices(feeSingle: number, feeMultiple: number) {
   const prices: Record<number, number> = {};
   for (let i = 1; i <= 6; i++) {
-    prices[i] = i === 1 ? priceSingle : priceMultiple * i;
+    prices[i] = i === 1 ? feeSingle : feeMultiple * i;
   }
   return prices;
 }
@@ -124,8 +124,8 @@ type AuthenticatedEntrant = {
 export default function EnterPageClient({
   competitionClosed,
   competitionClosedMessage,
-  priceSingleBook,
-  priceMultipleBooks,
+  feeSingleBook,
+  feeMultipleBooks,
   rulesItems,
   rulesCopy,
   rulesTitle,
@@ -133,8 +133,8 @@ export default function EnterPageClient({
 }: {
   competitionClosed: boolean;
   competitionClosedMessage: string;
-  priceSingleBook: number | null;
-  priceMultipleBooks: number | null;
+  feeSingleBook: number | null;
+  feeMultipleBooks: number | null;
   rulesItems?: ListingSliceData["primary"]["items"];
   rulesCopy?: ListingSliceData["primary"]["copy"];
   rulesTitle?: ListingSliceData["primary"]["title"];
@@ -287,9 +287,9 @@ export default function EnterPageClient({
     scrollToStepperTop();
   }, [currentStep]);
 
-  const priceSingle = priceSingleBook ?? 0;
-  const priceMultiple = priceMultipleBooks ?? 0;
-  const bookPrices = buildBookPrices(priceSingle, priceMultiple);
+  const feeSingle = feeSingleBook ?? 0;
+  const feeMultiple = feeMultipleBooks ?? 0;
+  const bookPrices = buildBookPrices(feeSingle, feeMultiple);
   const action = isMobile ? "tap" : "click";
 
   const showCompetitionClosedModal = () => {

@@ -89,7 +89,6 @@ test("database-backed judge allocation", async (t) => {
         name: `Judge Allocation Test ${runId}`,
         startDate: new Date("2027-01-01"),
         endDate: new Date("2027-12-31"),
-        entryFee: 40,
       },
     });
 

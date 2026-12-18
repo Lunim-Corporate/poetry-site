@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isCompetitionClosed } from "@/app/enter/constants";
 import { getCurrentCompetition } from "@/lib/competition";
-import { getCompetitionEntryPrices } from "@/lib/entryPrices";
+import { getCompetitionEntryFees } from "@/lib/entryFees";
 import { upsertIncompleteEntry } from "@/lib/googleSheets";
 import { createGuestCheckoutAccess, getCheckoutAccessCookieName, getCheckoutAccessCookieOptions,} from "@/lib/checkoutAccess";
 
@@ -86,15 +86,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Retrieve pricing from entry_prices for the current date
-    const entryPrices = await getCompetitionEntryPrices(competition.id);
+    // 3. Retrieve fees from entry_fees for the current date
+    const entryFees = await getCompetitionEntryFees(competition.id);
 
     if (
-      !entryPrices ||
-      !Number.isFinite(entryPrices.priceSingleBook) ||
-      !Number.isFinite(entryPrices.priceMultipleBooks) ||
-      entryPrices.priceSingleBook <= 0 ||
-      entryPrices.priceMultipleBooks <= 0
+      !entryFees ||
+      !Number.isFinite(entryFees.feeSingleBook) ||
+      !Number.isFinite(entryFees.feeMultipleBooks) ||
+      entryFees.feeSingleBook <= 0 ||
+      entryFees.feeMultipleBooks <= 0
     ) {
       return NextResponse.json(
         { error: "Invalid competition pricing." },
@@ -104,15 +104,15 @@ export async function POST(request: NextRequest) {
 
     const totalGBP = calculateTotal(
       bookCount,
-      entryPrices.priceSingleBook,
-      entryPrices.priceMultipleBooks
+      entryFees.feeSingleBook,
+      entryFees.feeMultipleBooks
     );
 
     const amountPence = Math.round(totalGBP * 100);
 
     if (!Number.isSafeInteger(amountPence) || amountPence <= 0) {
       return NextResponse.json(
-        { error: "Could not calculate entry price." },
+        { error: "Could not calculate entry fee." },
         { status: 400 },
       );
     }

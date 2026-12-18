@@ -12,7 +12,7 @@ import { partitionSlices } from "@/utils/slices";
 import { generateMetaDataInfo } from "@/utils/generateMetaDataInfo";
 import { isCompetitionClosed } from "@/app/enter/constants";
 import { getCurrentCompetition } from "@/lib/competition";
-import { listCurrentCompetitionEntryPrices } from "@/lib/entryPrices";
+import { listCurrentCompetitionEntryFees } from "@/lib/entryFees";
 import type { PrismicMetaFields, PrismicSlice } from "@/types";
 
 export const revalidate = 60;
@@ -22,7 +22,7 @@ export default async function HomePage() {
   const [doc, competition, entryFees] = await Promise.all([
     client.getSingle("homepage").catch(() => null),
     getCurrentCompetition(),
-    listCurrentCompetitionEntryPrices(),
+    listCurrentCompetitionEntryFees(),
   ]);
 
   if (!doc) return <></>;

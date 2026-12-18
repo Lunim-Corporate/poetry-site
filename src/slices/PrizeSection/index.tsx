@@ -4,15 +4,15 @@ import Link from "next/link";
 import type { PrizeSectionSliceData, SliceComponentProps } from "@/types";
 import FadeIn from "@/components/FadeIn";
 import {
-  formatEntryPriceDate,
-  formatEntryPriceMultiple,
-  formatEntryPriceSingle,
-  type CompetitionEntryPriceRow,
-} from "@/lib/entryPrices";
+  formatEntryFeeDate,
+  formatEntryFeeMultiple,
+  formatEntryFeeSingle,
+  type CompetitionEntryFeeRow,
+} from "@/lib/entryFees";
 
 type EntryFeesContext = {
   year: number;
-  prices: CompetitionEntryPriceRow[];
+  fees: CompetitionEntryFeeRow[];
 };
 
 export default function PrizeSection({
@@ -188,41 +188,41 @@ export default function PrizeSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {entryFees.prices.map((price) => (
+                  {entryFees.fees.map((fee) => (
                     <tr
-                      key={price.name}
+                      key={fee.name}
                       className="bg-[#23100A] border-b border-[#FFE169] last:border-b-0"
                     >
                       <td className="font-sans px-3 sm:px-4 py-3 text-base font-bold text-[#FFF0DD] border-r border-[#FFE169] align-top break-words">
-                        <div>{price.name}</div>
+                        <div>{fee.name}</div>
                         <div className="font-sans font-normal mt-1 md:hidden break-words">
-                          {formatEntryPriceDate(price.fromDate)} -{" "}
-                          {formatEntryPriceDate(price.toDate)}
+                          {formatEntryFeeDate(fee.fromDate)} -{" "}
+                          {formatEntryFeeDate(fee.toDate)}
                         </div>
                       </td>
                       <td className="hidden md:table-cell font-sans px-4 py-3 text-base text-[#FFF0DD] border-r border-[#FFE169] whitespace-nowrap">
-                        {formatEntryPriceDate(price.fromDate)}
+                        {formatEntryFeeDate(fee.fromDate)}
                       </td>
                       <td className="hidden md:table-cell font-sans px-4 py-3 text-base text-[#FFF0DD] border-r border-[#FFE169] whitespace-nowrap">
-                        {formatEntryPriceDate(price.toDate)}
+                        {formatEntryFeeDate(fee.toDate)}
                       </td>
                       <td className="font-sans px-3 sm:px-4 py-3 text-base font-bold text-[#FFF0DD] md:border-r md:border-[#FFE169] align-top break-words">
                         <div className="md:hidden space-y-1">
                           <div>
-                            {formatEntryPriceSingle(price.priceSingleBook)}{" "}
+                            {formatEntryFeeSingle(fee.feeSingleBook)}{" "}
                             <span className="font-normal">(single book)</span>
                           </div>
                           <div>
-                            {formatEntryPriceMultiple(price.priceMultipleBooks)}{" "}
+                            {formatEntryFeeMultiple(fee.feeMultipleBooks)}{" "}
                             <span className="font-normal">(2+books)</span>
                           </div>
                         </div>
                         <div className="hidden md:block whitespace-nowrap">
-                          {formatEntryPriceSingle(price.priceSingleBook)}
+                          {formatEntryFeeSingle(fee.feeSingleBook)}
                         </div>
                       </td>
                       <td className="hidden md:table-cell font-sans px-4 py-3 text-base font-bold text-[#FFF0DD] whitespace-nowrap">
-                        {formatEntryPriceSingle(price.priceMultipleBooks)}{" "}
+                        {formatEntryFeeSingle(fee.feeMultipleBooks)}{" "}
                         <span className="font-normal">per book</span>
                       </td>
                     </tr>
