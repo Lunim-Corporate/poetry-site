@@ -10,7 +10,7 @@ export type FinalResultOutcome =
   | "first_prize"
   | "second_prize"
   | "third_prize"
-  | "childrens_prize"
+  | "runners_up"
   | "shortlisted"
   | "longlisted"
   | "not_selected";
@@ -74,8 +74,8 @@ export function formatOutcome(outcome: FinalResultOutcome): string {
       return "2nd Prize";
     case "third_prize":
       return "3rd Prize";
-    case "childrens_prize":
-      return "Children's Prize";
+    case "runners_up":
+      return "Runners-Up Prize";
     case "shortlisted":
       return "Shortlisted";
     case "longlisted":
@@ -96,8 +96,8 @@ export function formatOutcomeMessage(outcome: FinalResultOutcome): string {
       return "Congratulations — your book won 2nd Prize!";
     case "third_prize":
       return "Congratulations — your book won 3rd Prize!";
-    case "childrens_prize":
-      return "Congratulations — your book won the Children's Prize!";
+    case "runners_up":
+      return "Congratulations — your book won a Runners-Up Prize!";
     case "shortlisted":
       return "Your book was shortlisted — one of our top 10 entries this year.";
     case "longlisted":
@@ -123,7 +123,6 @@ function prizeNameToOutcome(
   }
 
   if (
-    normalised === "runner-up" ||
     normalised.includes("2nd") ||
     normalised.includes("second")
   ) {
@@ -138,8 +137,8 @@ function prizeNameToOutcome(
     return "third_prize";
   }
 
-  if (normalised.includes("children")) {
-    return "childrens_prize";
+  if (normalised.includes("runner")) {
+    return "runners_up";
   }
 
   if (normalised.includes("shortlist")) {

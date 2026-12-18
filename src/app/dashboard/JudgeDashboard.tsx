@@ -1,18 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  getMockHeadJudgeState,
-  isPrizePlacement,
-  persistMockHeadJudgeState,
-  placementLabel,
-  type HeadJudgePlacement,
-  type HeadJudgePrizePlacement,
-} from "@/lib/mockHeadJudgeData";
-import {
-  MOCK_ORGANISER_ENTRIES,
-  type MockOrganiserEntry,
-} from "@/lib/mockOrganiserData";
 import JudgingEntriesTable, {
   formatDate,
   type JudgingTableRow,
@@ -50,12 +38,6 @@ type JudgeDashboardProps = {
   onSignOut: () => void;
   /** Hide title / sign-out chrome when embedded in the admin view switcher. */
   hideHeader?: boolean;
-};
-
-type PendingPrizeReplace = {
-  entryId: string;
-  prize: HeadJudgePrizePlacement;
-  previousEntryId: string;
 };
 
 type StatusFilter =
@@ -281,14 +263,10 @@ export default function JudgeDashboard({
   hideHeader = false,
 }: JudgeDashboardProps) {
   const title = "Dashboard";
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [judgeFilter, setJudgeFilter] = useState<string[]>([]);
   const [placementFilter, setPlacementFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [placements, setPlacements] = useState<Record<string, HeadJudgePlacement>>({});
-  const [receivedIds, setReceivedIds] = useState<Set<string>>(new Set());
-  const [headNotes, setHeadNotes] = useState<Record<string, string>>({});
   const [finalized, setFinalized] = useState(data.finalized);
   const [incompletePlacementsOpen, setIncompletePlacementsOpen] =
     useState(false);
@@ -298,8 +276,6 @@ export default function JudgeDashboard({
   const [actionsLockedKind, setActionsLockedKind] = useState<
     "button" | "control" | null
   >(null);
-  const [pendingPrizeReplace, setPendingPrizeReplace] =
-    useState<PendingPrizeReplace | null>(null);
   const [capWarning, setCapWarning] = useState<string | null>(null);
   const [mainReviewDrafts, setMainReviewDrafts] = useState<
     Record<string, string>
@@ -315,7 +291,6 @@ export default function JudgeDashboard({
   const [bulkPrizeChoice, setBulkPrizeChoice] = useState("");
   const [actionError, setActionError] = useState("");
 
-  const allEntries = MOCK_ORGANISER_ENTRIES;
   const prizes = data.prizes;
   const subJudges = data.subJudges;
   const allBooks = data.books;
@@ -323,27 +298,6 @@ export default function JudgeDashboard({
   useEffect(() => {
     setFinalized(data.finalized);
   }, [data.finalized]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const saved = getMockHeadJudgeState();
-      setPlacements(saved.placements);
-      setReceivedIds(new Set(saved.receivedIds));
-      setHeadNotes(saved.headNotes);
-      setLoading(false);
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (loading) return;
-    persistMockHeadJudgeState({
-      placements,
-      finalized: data.finalized,
-      receivedIds: Array.from(receivedIds),
-      headNotes,
-    });
-  }, [placements, data.finalized, receivedIds, headNotes, loading]);
 
   const awardedByPrizeId = useMemo(
     () => countAwardsByPrizeId(allBooks.map((book) => book.prizeId)),
@@ -452,37 +406,6 @@ export default function JudgeDashboard({
     for (const book of allBooks) map.set(book.id, book);
     return map;
   }, [allBooks]);
-
-  const entryById = useMemo(() => {
-    const map = new Map<string, MockOrganiserEntry>();
-    for (const e of allEntries) map.set(e.id, e);
-    return map;
-  }, [allEntries]);
-
-  function applyPlacement(entryId: string, next: HeadJudgePlacement) {
-    setPlacements((prev) => {
-      const updated = { ...prev };
-      if (next === "none") {
-        delete updated[entryId];
-      } else {
-        if (isPrizePlacement(next)) {
-          for (const [id, p] of Object.entries(updated)) {
-            if (p === next && id !== entryId) {
-              updated[id] = "shortlist";
-            }
-          }
-        }
-        updated[entryId] = next;
-      }
-      return updated;
-    });
-  }
-
-  function confirmReplacePrize() {
-    if (!pendingPrizeReplace) return;
-    applyPlacement(pendingPrizeReplace.entryId, pendingPrizeReplace.prize);
-    setPendingPrizeReplace(null);
-  }
 
   function runAction(
     action: () => Promise<void>,
@@ -806,10 +729,6 @@ export default function JudgeDashboard({
         </div>
       </div>
     );
-  }
-
-  if (loading) {
-    return <JudgeDashboardSkeleton />;
   }
 
   return (
@@ -1321,49 +1240,6 @@ export default function JudgeDashboard({
         </div>
       )}
 
-      {pendingPrizeReplace && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setPendingPrizeReplace(null)}
-        >
-          <div
-            className="bg-white rounded-xl shadow-lg max-w-md w-full p-6"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="replace-prize-title"
-          >
-            <h3 id="replace-prize-title" className="text-lg font-semibold text-slate-900 mb-2">
-              Replace current {placementLabel(pendingPrizeReplace.prize)}?
-            </h3>
-            <p className="text-base text-slate-600 leading-relaxed mb-5">
-              Only one book can hold {placementLabel(pendingPrizeReplace.prize)}. This will
-              move{" "}
-              <strong>
-                {entryById.get(pendingPrizeReplace.previousEntryId)?.applicantName ??
-                  "the previous entry"}
-              </strong>{" "}
-              down to Shortlist.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                onClick={confirmReplacePrize}
-                className="flex-1 border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] text-[#23100A] font-bold py-2.5 px-4 rounded-lg text-base transition-colors"
-              >
-                Yes, replace
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingPrizeReplace(null)}
-                className="flex-1 border-2 border-[#23100A] bg-transparent hover:bg-[#23100A]/5 text-[#23100A] font-semibold py-2.5 px-4 rounded-lg text-base transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -1393,41 +1269,5 @@ function BulkControlLabel({
         </span>
       )}
     </span>
-  );
-}
-
-function JudgeDashboardSkeleton() {
-  return (
-    <div className="space-y-6" aria-busy="true" aria-live="polite">
-      <div className="flex items-center gap-3">
-        <span
-          className="h-5 w-5 rounded-full border-2 border-[#23100A] border-t-transparent animate-spin"
-          aria-hidden
-        />
-        <span className="text-base text-slate-600">Loading dashboard…</span>
-      </div>
-      <div className="h-8 w-64 rounded-lg bg-slate-200/80 animate-pulse" />
-      <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 shadow-sm">
-        <div className="h-5 w-40 rounded bg-slate-200/80 animate-pulse" />
-        <div className="grid grid-cols-2 gap-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-11 rounded-lg bg-slate-50 border border-slate-100 animate-pulse"
-            />
-          ))}
-        </div>
-      </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4 shadow-sm">
-        <div className="h-5 w-48 rounded bg-slate-200/80 animate-pulse" />
-        <div className="h-11 rounded-lg bg-slate-100 animate-pulse" />
-        {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="h-12 rounded-lg bg-slate-50 border border-slate-100 animate-pulse"
-          />
-        ))}
-      </div>
-    </div>
   );
 }

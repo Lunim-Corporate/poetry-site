@@ -8,7 +8,6 @@
 // import PostingAddressSection from "@/components/PostingAddressSection";
 // import { getBookTitlesForToken, markEntryPaidByToken } from "@/lib/googleSheets";
 // import { sendEntrantConfirmation, sendAdminNotification } from "@/lib/email";
-// import { postingBookFromShipping } from "@/lib/mockAuth";
 // import { prisma } from "@/lib/prisma";
 
 
@@ -292,11 +291,7 @@
 
 //           <div className="mt-2 mb-5">
 //             <PostingAddressSection
-//               book={postingBookFromShipping(
-//                 shipping,
-//                 "assigned_not_posted",
-//                 `success-${intentId.slice(-8)}`
-//               )}
+//               book={{ shipping }}
 //               reference={reference}
 //               qrDataUrl={qrDataUrl}
 //               showPrintButton
@@ -376,7 +371,6 @@ import {
   syncPaymentToGoogleSheets,
   sendPaymentConfirmationEmails,
 } from "@/lib/paymentFulfilment";
-import { postingBookFromShipping } from "@/lib/mockAuth";
 import { prisma } from "@/lib/prisma";
 
 import { cookies } from "next/headers";
@@ -724,11 +718,7 @@ if (!authorised) {
                 this is your proof of payment.
               </p>
               <PostingAddressSection
-                book={postingBookFromShipping(
-                  shipping,
-                  "assigned_not_posted",
-                  `success-${intent.id.slice(-8)}`
-                )}
+                book={{ shipping }}
                 reference={reference}
                 qrDataUrl={qrDataUrl ?? undefined}
                 showPrintButton
