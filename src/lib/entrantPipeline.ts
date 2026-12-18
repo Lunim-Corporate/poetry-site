@@ -75,7 +75,7 @@ export function formatOutcome(outcome: FinalResultOutcome): string {
     case "third_prize":
       return "3rd Prize";
     case "runners_up":
-      return "Runners-Up Prize";
+      return "Runner-Up Prize";
     case "shortlisted":
       return "Shortlisted";
     case "longlisted":
@@ -97,7 +97,7 @@ export function formatOutcomeMessage(outcome: FinalResultOutcome): string {
     case "third_prize":
       return "Congratulations — your book won 3rd Prize!";
     case "runners_up":
-      return "Congratulations — your book won a Runners-Up Prize!";
+      return "Congratulations — your book won a Runner-Up Prize!";
     case "shortlisted":
       return "Your book was shortlisted — one of our top 10 entries this year.";
     case "longlisted":
