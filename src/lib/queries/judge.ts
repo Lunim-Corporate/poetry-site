@@ -21,6 +21,7 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
   const [subJudges, prizes, mainJudge, books] = await Promise.all([
     prisma.judgeProfile.findMany({
       where: {
+        assignmentOrder: { not: null },
         user: { role: "SUBJUDGE" },
       },
       select: {
