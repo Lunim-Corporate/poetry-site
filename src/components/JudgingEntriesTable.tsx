@@ -52,8 +52,8 @@ export type JudgingTableRow = {
   sortGroup?: 0 | 1 | 2;
   /** Prize.displayOrder when this row has a prize; used by Status sort. */
   prizeDisplayOrder?: number | null;
-  /** Main-judge Judgement.selected; used by Status sort within Selection. */
-  judgementSelected?: boolean | null;
+  /** Main-judge Judgement.accepted; used by Status sort within Selection. */
+  judgementAccepted?: boolean | null;
 };
 
 export type JudgingEntriesTableVariant = "sub_judge" | "main_judge" | "head_judge";
@@ -472,7 +472,7 @@ function compareSortValues(
 
 function statusSortTier(row: JudgingTableRow): 0 | 1 | 2 {
   if (typeof row.prizeDisplayOrder === "number") return 0;
-  if (row.judgementSelected === true) return 1;
+  if (row.judgementAccepted === true) return 1;
   return 2;
 }
 
@@ -513,7 +513,7 @@ function sortRowsByKey(
     const usesSelectionStatusOrder = rows.some(
       (row) =>
         typeof row.prizeDisplayOrder === "number" ||
-        row.judgementSelected !== undefined
+        row.judgementAccepted !== undefined
     );
     if (usesSelectionStatusOrder) {
       return [...rows].sort((a, b) =>

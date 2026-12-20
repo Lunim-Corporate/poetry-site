@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 
 import type { Role } from "@prisma/client";
+import type { JudgingCompetitionOption } from "@/lib/judgingCompetition";
 import type { AdminDashboardViews } from "@/types/admin-dashboard";
 import type { EntrantDashboardData } from "@/types/entrant-dashboard";
 import type { JudgeDashboardData } from "@/types/judge-dashboard";
@@ -12,6 +13,7 @@ import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 import AdminDashboard from "./AdminDashboard";
 import ApplicantDashboard from "./ApplicantDashboard";
 import JudgeDashboard from "./JudgeDashboard";
+import JudgingCompetitionSelect from "./JudgingCompetitionSelect";
 import SubJudgeDashboard from "./SubJudgeDashboard";
 
 type DashboardGateProps = {
@@ -22,6 +24,8 @@ type DashboardGateProps = {
   subJudgeData: SubJudgeDashboardData | null;
   judgeData: JudgeDashboardData | null;
   adminViews?: AdminDashboardViews | null;
+  judgingCompetitionId?: string | null;
+  judgingCompetitions?: JudgingCompetitionOption[];
 };
 
 export default function DashboardGate({
@@ -32,12 +36,21 @@ export default function DashboardGate({
   subJudgeData,
   judgeData,
   adminViews = null,
+  judgingCompetitionId = null,
+  judgingCompetitions = [],
 }: DashboardGateProps) {
   const handleSignOut = async () => {
     await signOut({
       callbackUrl: "/account",
     });
   };
+
+  const competitionSelect = judgingCompetitionId ? (
+    <JudgingCompetitionSelect
+      competitions={judgingCompetitions}
+      value={judgingCompetitionId}
+    />
+  ) : null;
 
   if (role === "ENTRANT" && entrantData) {
     return (
@@ -59,6 +72,7 @@ export default function DashboardGate({
           <SubJudgeDashboard
             data={subJudgeData}
             onSignOut={handleSignOut}
+            competitionSelect={competitionSelect}
           />
         </div>
       </section>
@@ -74,6 +88,7 @@ export default function DashboardGate({
             userEmail={userEmail}
             data={judgeData}
             onSignOut={handleSignOut}
+            competitionSelect={competitionSelect}
           />
         </div>
       </section>
@@ -90,6 +105,7 @@ export default function DashboardGate({
             data={judgeData}
             views={adminViews}
             onSignOut={handleSignOut}
+            competitionSelect={competitionSelect}
           />
         </div>
       </section>

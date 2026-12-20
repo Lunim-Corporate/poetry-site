@@ -166,7 +166,7 @@ export type BookPipelineInput = {
 export type BookPipelineResult = {
   stage: PipelineStage;
   outcome?: FinalResultOutcome;
-  /** Display name for the awarded prize when status is PRIZEWINNER. */
+  /** Display name for the awarded prize when status is MAIN_ACCEPTED. */
   prizeLabel?: string;
 };
 
@@ -190,9 +190,7 @@ export function bookStatusToPipeline({
       }
       return { stage: "book_received" };
 
-    case "SUB_SELECTED":
-    case "SUB_POSTED":
-    case "SUB_FORWARDED":
+    case "SUB_ACCEPTED":
     case "MAIN_RECEIVED":
       return { stage: "in_judging" };
 
@@ -200,7 +198,7 @@ export function bookStatusToPipeline({
     case "MAIN_REJECTED":
       return { stage: "final_result", outcome: "not_selected" };
 
-    case "PRIZEWINNER": {
+    case "MAIN_ACCEPTED": {
       // Final result only when both status and prize relation are set.
       if (!hasPrize || !prizeName?.trim()) {
         return { stage: "in_judging" };

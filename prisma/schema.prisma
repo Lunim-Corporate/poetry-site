@@ -21,13 +21,11 @@ enum Role {
 enum BookStatus {
   SUBMITTED
   SUB_RECEIVED
-  SUB_SELECTED
-  SUB_POSTED
-  SUB_FORWARDED
+  SUB_ACCEPTED
   SUB_REJECTED
   MAIN_RECEIVED
   MAIN_REJECTED
-  PRIZEWINNER
+  MAIN_ACCEPTED
 }
 
 enum CheckoutStatus {
@@ -43,10 +41,10 @@ enum FulfillmentStatus {
   COMPLETED
 }
 
+/// Head judges only use SELECTED, meaning placements are finalised.
 enum SelectionStatus {
-  FORWARDED
+  SELECTED
   POSTED
-  FINALISED
 }
 
 // -------------------------------------
@@ -65,9 +63,13 @@ model User {
   isGhost          Boolean @default(false) @map("is_ghost")
   stripeCustomerId String? @unique @map("stripe_customer_id") @db.VarChar(255)
 
+  /// Competition last chosen in the judging dashboards (judges and admins).
+  judgingCompetitionId String? @map("judging_competition_id") @db.Uuid
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  judgingCompetition        Competition? @relation("UserJudgingCompetition", fields: [judgingCompetitionId], references: [id], onDelete: SetNull)
   judgeProfile              JudgeProfile?
   submissions               Submission[]
   judgements                Judgement[]
@@ -184,9 +186,11 @@ model Competition {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  submissions Submission[]
-  checkouts   Checkout[]
-  entryFees   EntryFee[]
+  submissions   Submission[]
+  checkouts     Checkout[]
+  entryFees     EntryFee[]
+  selections    Selection[]
+  judgingUsers  User[]       @relation("UserJudgingCompetition")
 
   @@map("competitions")
 }
@@ -267,20 +271,23 @@ model Book {
 
 // -------------------------------------
 // SELECTION (filter-judge parcel, or main-judge finalisation)
+// One per judge per competition; no row means nothing submitted yet.
 // -------------------------------------
 
 model Selection {
-  id        String          @id @default(uuid()) @db.Uuid
-  judgeId   String          @map("judge_id") @db.Uuid
-  status    SelectionStatus @default(FORWARDED)
-  reference String          @db.VarChar(50)
-  createdAt DateTime        @default(now()) @map("created_at")
-  updatedAt DateTime        @updatedAt @map("updated_at")
+  id            String          @id @default(uuid()) @db.Uuid
+  judgeId       String          @map("judge_id") @db.Uuid
+  competitionId String          @map("competition_id") @db.Uuid
+  status        SelectionStatus @default(SELECTED)
+  reference     String          @db.VarChar(50)
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
 
-  judge      JudgeProfile @relation(fields: [judgeId], references: [id], onDelete: Restrict)
-  judgements Judgement[]
+  judge       JudgeProfile @relation(fields: [judgeId], references: [id], onDelete: Restrict)
+  competition Competition  @relation(fields: [competitionId], references: [id], onDelete: Restrict)
 
-  @@index([judgeId])
+  @@unique([judgeId, competitionId])
+  @@index([competitionId])
   @@map("selections")
 }
 
@@ -292,23 +299,21 @@ model Judgement {
   id          String    @id @default(uuid()) @db.Uuid
   bookId      String    @map("book_id") @db.Uuid
   judgeId     String    @map("judge_id") @db.Uuid
-  selectionId String?   @map("selection_id") @db.Uuid
   prizeId     String?   @map("prize_id") @db.Uuid
   subReview   String?   @map("sub_review") @db.Text
   mainReview  String?   @map("main_review") @db.Text
-  selected    Boolean?
+  /// null = undecided, true = shortlisted or awarded, false = rejected.
+  accepted    Boolean?
   judgedAt    DateTime? @map("judged_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
-  book      Book       @relation(fields: [bookId], references: [id])
-  judge     User       @relation(fields: [judgeId], references: [id])
-  selection Selection? @relation(fields: [selectionId], references: [id], onDelete: SetNull)
-  prize     Prize?     @relation(fields: [prizeId], references: [id])
+  book  Book   @relation(fields: [bookId], references: [id])
+  judge User   @relation(fields: [judgeId], references: [id])
+  prize Prize? @relation(fields: [prizeId], references: [id])
 
   @@unique([bookId, judgeId])
   @@index([judgeId])
-  @@index([selectionId])
   @@index([prizeId])
   @@map("judgements")
 }

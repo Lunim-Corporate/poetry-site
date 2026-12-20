@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import JudgingEntriesTable, {
   formatDate,
   formatGBP,
@@ -29,6 +29,8 @@ type AdminDashboardProps = {
   data: JudgeDashboardData;
   views?: AdminDashboardViews | null;
   onSignOut: () => void;
+  /** "Competition being judged" dropdown, shown above the view switcher. */
+  competitionSelect?: ReactNode;
 };
 
 const ADMIN_VIEW_KEY = "admin";
@@ -65,7 +67,7 @@ function statusLabelForBook(
   if (book.inSelection) {
     if (book.status === "MAIN_RECEIVED") return "Received";
     if (book.status === "MAIN_REJECTED") return "Rejected";
-    if (book.status === "PRIZEWINNER") {
+    if (book.status === "MAIN_ACCEPTED") {
       return prizeName?.trim() || "Prizewinner";
     }
     return book.selectionStatus === "POSTED"
@@ -78,7 +80,7 @@ function statusLabelForBook(
       return "Not received";
     case "SUB_RECEIVED":
       return "Filter received";
-    case "SUB_SELECTED":
+    case "SUB_ACCEPTED":
       return "Filter selected";
     case "SUB_REJECTED":
       return "Filter rejected";
@@ -92,7 +94,7 @@ function statusToneForBook(
   inSelection: boolean
 ): JudgingTableRow["statusTone"] {
   if (status === "SUB_REJECTED" || status === "MAIN_REJECTED") return "rejected";
-  if (status === "PRIZEWINNER") return "prizewinner";
+  if (status === "MAIN_ACCEPTED") return "prizewinner";
   if (!inSelection) return "awaiting_selection";
   return "default";
 }
@@ -101,7 +103,7 @@ function isMainReceivedStatus(status: BookStatus): boolean {
   return (
     status === "MAIN_RECEIVED" ||
     status === "MAIN_REJECTED" ||
-    status === "PRIZEWINNER"
+    status === "MAIN_ACCEPTED"
   );
 }
 
@@ -121,7 +123,8 @@ function bookMatchesStatusFilter(
       return book.status === "SUBMITTED";
     case "being_judged_by_filter":
       return (
-        book.status === "SUB_RECEIVED" || book.status === "SUB_SELECTED"
+        book.status === "SUB_RECEIVED" ||
+        (book.status === "SUB_ACCEPTED" && !book.inSelection)
       );
     case "selected_by_filter":
       return (
@@ -131,19 +134,19 @@ function bookMatchesStatusFilter(
       );
     case "received_by_me":
       return (
-        book.status === "MAIN_RECEIVED" || book.status === "PRIZEWINNER"
+        book.status === "MAIN_RECEIVED" || book.status === "MAIN_ACCEPTED"
       );
     case "rejected":
       return (
         book.status === "SUB_REJECTED" || book.status === "MAIN_REJECTED"
       );
     case "longlisted":
-      return book.status === "PRIZEWINNER" && prizeName === "Longlist";
+      return book.status === "MAIN_ACCEPTED" && prizeName === "Longlist";
     case "shortlisted":
-      return book.status === "PRIZEWINNER" && prizeName === "Shortlist";
+      return book.status === "MAIN_ACCEPTED" && prizeName === "Shortlist";
     case "winner":
       return (
-        book.status === "PRIZEWINNER" &&
+        book.status === "MAIN_ACCEPTED" &&
         prizeName !== "Longlist" &&
         prizeName !== "Shortlist"
       );
@@ -192,7 +195,7 @@ function bookToRow(
       book.prizeId != null
         ? (prizeDisplayOrderById.get(book.prizeId) ?? 0)
         : null,
-    judgementSelected: book.selected,
+    judgementAccepted: book.accepted,
     paymentAmountGBP: book.chargeAmountGBP ?? undefined,
   };
 }
@@ -227,6 +230,7 @@ export default function AdminDashboard({
   data,
   views = null,
   onSignOut,
+  competitionSelect,
 }: AdminDashboardProps) {
   const title = "Dashboard";
   const [loading, setLoading] = useState(true);
@@ -468,6 +472,8 @@ export default function AdminDashboard({
           {userName} · {userEmail}
         </p>
       </div>
+
+      {competitionSelect}
 
       <div className="max-w-md">
         <label

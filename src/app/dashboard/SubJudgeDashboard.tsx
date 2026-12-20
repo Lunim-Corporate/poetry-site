@@ -36,6 +36,8 @@ type SubJudgeDashboardProps = {
   hideHeader?: boolean;
   /** When set (admin impersonation), server actions act as this filter judge. */
   actingAsUserId?: string;
+  /** "Competition being judged" dropdown, shown under the header. */
+  competitionSelect?: ReactNode;
 };
 
 const selectClassName =
@@ -56,7 +58,7 @@ function statusLabelForBook(
       return "Not received";
     case "SUB_RECEIVED":
       return "Received";
-    case "SUB_SELECTED":
+    case "SUB_ACCEPTED":
       return "Selected";
     case "SUB_REJECTED":
       return "Rejected";
@@ -69,7 +71,7 @@ function statusToneForBook(
   book: SubJudgeDashboardData["books"][number]
 ): JudgingTableRow["statusTone"] {
   if (book.status === "SUB_REJECTED") return "rejected";
-  if (book.status === "SUB_SELECTED" || book.inSelection) {
+  if (book.status === "SUB_ACCEPTED" || book.inSelection) {
     return "selected";
   }
   return "default";
@@ -107,10 +109,12 @@ export default function SubJudgeDashboard({
   onSignOut,
   hideHeader = false,
   actingAsUserId,
+  competitionSelect,
 }: SubJudgeDashboardProps) {
-  const actorOptions = actingAsUserId
-    ? { asJudgeUserId: actingAsUserId }
-    : undefined;
+  const actorOptions = {
+    competitionId: data.competitionId,
+    ...(actingAsUserId ? { asJudgeUserId: actingAsUserId } : {}),
+  };
   const {
     books,
     booksPerSelection,
@@ -672,6 +676,8 @@ export default function SubJudgeDashboard({
           </p>
         </div>
       )}
+
+      {competitionSelect}
 
       {!submitted && (
         <div>

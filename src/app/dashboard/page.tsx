@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getCurrentCompetition } from "@/lib/competition";
 import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
+import {
+  resolveJudgingCompetition,
+  type JudgingCompetitionContext,
+} from "@/lib/judgingCompetition";
 import { prisma } from "@/lib/prisma";
 import { getEntrantSubmissions } from "@/lib/queries/entrant";
 import { getJudgeDashboardData } from "@/lib/queries/judge";
@@ -56,6 +60,12 @@ export default async function DashboardPage() {
   let subJudgeData: SubJudgeDashboardData | null = null;
   let judgeData: JudgeDashboardData | null = null;
   let adminViews: AdminDashboardViews | null = null;
+  let judging: JudgingCompetitionContext | null = null;
+
+  if (user.role !== "ENTRANT") {
+    judging = await resolveJudgingCompetition(user.id);
+  }
+  const judgingCompetitionId = judging?.competition.id ?? null;
 
   if (user.role === "ENTRANT") {
     const submissions = await getEntrantSubmissions(user.id);
@@ -93,15 +103,15 @@ export default async function DashboardPage() {
     };
   }
 
-  if (user.role === "SUBJUDGE") {
-    subJudgeData = await getSubJudgeDashboardData(user.id);
+  if (user.role === "SUBJUDGE" && judgingCompetitionId) {
+    subJudgeData = await getSubJudgeDashboardData(user.id, judgingCompetitionId);
   }
 
-  if (user.role === "JUDGE" || user.role === "ADMIN") {
-    judgeData = await getJudgeDashboardData();
+  if ((user.role === "JUDGE" || user.role === "ADMIN") && judgingCompetitionId) {
+    judgeData = await getJudgeDashboardData(judgingCompetitionId);
   }
 
-  if (user.role === "ADMIN") {
+  if (user.role === "ADMIN" && judgingCompetitionId) {
     const [mainJudgeUser, filterJudgeUsers] = await Promise.all([
       prisma.user.findFirst({
         where: { role: "JUDGE" },
@@ -118,7 +128,10 @@ export default async function DashboardPage() {
     const filterJudges = (
       await Promise.all(
         filterJudgeUsers.map(async (filterJudge) => {
-          const data = await getSubJudgeDashboardData(filterJudge.id);
+          const data = await getSubJudgeDashboardData(
+            filterJudge.id,
+            judgingCompetitionId
+          );
           if (!data) return null;
           return {
             userId: filterJudge.id,
@@ -149,6 +162,8 @@ export default async function DashboardPage() {
         subJudgeData={subJudgeData}
         judgeData={judgeData}
         adminViews={adminViews}
+        judgingCompetitionId={judgingCompetitionId}
+        judgingCompetitions={judging?.competitions ?? []}
       />
     </DashboardSessionProvider>
   );

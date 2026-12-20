@@ -1,22 +1,13 @@
 import "server-only";
 
-import type { BookStatus } from "@prisma/client";
-
 import { prisma } from "@/lib/prisma";
 import { getBooksPerSelection } from "@/lib/judgeAssignment";
 import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 
-const FINAL_SUBMITTED_STATUSES: BookStatus[] = [
-  "SUB_FORWARDED",
-  "SUB_POSTED",
-  "MAIN_RECEIVED",
-  "MAIN_REJECTED",
-  "PRIZEWINNER",
-];
-
 export async function getSubJudgeDashboardData(
-  userId: string
+  userId: string,
+  competitionId: string
 ): Promise<SubJudgeDashboardData | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -35,11 +26,14 @@ export async function getSubJudgeDashboardData(
     return null;
   }
 
-  const [assignedBooks, headJudge, latestSelection] = await Promise.all([
+  const judgeProfileId = user.judgeProfile.id;
+
+  const [assignedBooks, headJudge, selection] = await Promise.all([
     prisma.book.findMany({
       where: {
         submission: {
-          assignedJudgeId: user.judgeProfile.id,
+          assignedJudgeId: judgeProfileId,
+          competitionId,
         },
       },
       select: {
@@ -65,10 +59,6 @@ export async function getSubJudgeDashboardData(
           where: { judgeId: userId },
           select: {
             subReview: true,
-            selectionId: true,
-            selection: {
-              select: { status: true },
-            },
           },
           take: 1,
         },
@@ -88,12 +78,16 @@ export async function getSubJudgeDashboardData(
       },
       orderBy: { createdAt: "asc" },
     }),
-    prisma.selection.findFirst({
-      where: { judgeId: user.judgeProfile.id },
-      select: { reference: true },
-      orderBy: { createdAt: "desc" },
+    prisma.selection.findUnique({
+      where: {
+        judgeId_competitionId: { judgeId: judgeProfileId, competitionId },
+      },
+      select: { reference: true, status: true },
     }),
   ]);
+
+  const submitted = selection !== null;
+  const selectionPosted = selection?.status === "POSTED";
 
   const books = assignedBooks.map((book) => {
     const judgement = book.judgements[0];
@@ -101,15 +95,12 @@ export async function getSubJudgeDashboardData(
     const bookIndexFromApplicant = siblingIds.indexOf(book.id) + 1;
     const received = book.status !== "SUBMITTED";
     const passed = book.status === "SUB_REJECTED";
-    const inSelection = Boolean(judgement?.selectionId);
-    const selectionPosted = judgement?.selection?.status === "POSTED";
     const shortlisted =
-      book.status === "SUB_SELECTED" ||
-      book.status === "SUB_FORWARDED" ||
-      book.status === "SUB_POSTED" ||
+      book.status === "SUB_ACCEPTED" ||
       book.status === "MAIN_RECEIVED" ||
-      book.status === "PRIZEWINNER" ||
-      inSelection;
+      book.status === "MAIN_REJECTED" ||
+      book.status === "MAIN_ACCEPTED";
+    const inSelection = submitted && shortlisted;
 
     return {
       id: book.id,
@@ -126,13 +117,9 @@ export async function getSubJudgeDashboardData(
       passed,
       shortlisted,
       inSelection,
-      selectionPosted,
+      selectionPosted: inSelection && selectionPosted,
     };
   });
-
-  const submitted = assignedBooks.some((book) =>
-    FINAL_SUBMITTED_STATUSES.includes(book.status)
-  );
 
   const headJudgeShipping = headJudge
     ? formatJudgeShippingAddress(
@@ -142,12 +129,13 @@ export async function getSubJudgeDashboardData(
     : null;
 
   return {
+    competitionId,
     judgeName: user.name,
     judgeEmail: user.email,
     books,
     booksPerSelection: getBooksPerSelection(),
     submitted,
     headJudgeShipping,
-    shortlistParcelReference: latestSelection?.reference ?? null,
+    shortlistParcelReference: selection?.reference ?? null,
   };
 }

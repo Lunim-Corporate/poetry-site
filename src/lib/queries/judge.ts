@@ -1,7 +1,6 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { getCurrentCompetition } from "@/lib/competition";
 import type {
   JudgeDashboardData,
   SubJudgeSubmissionStatus,
@@ -11,13 +10,20 @@ function statusFromSelection(
   selectionStatus: string | undefined
 ): SubJudgeSubmissionStatus {
   if (selectionStatus === "POSTED") return "posted";
-  if (selectionStatus === "FORWARDED") return "selected";
+  if (selectionStatus === "SELECTED") return "selected";
   return "pending";
 }
 
-export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
-  const competition = await getCurrentCompetition();
+const SHORTLISTED_STATUSES = new Set([
+  "SUB_ACCEPTED",
+  "MAIN_RECEIVED",
+  "MAIN_REJECTED",
+  "MAIN_ACCEPTED",
+]);
 
+export async function getJudgeDashboardData(
+  competitionId: string
+): Promise<JudgeDashboardData> {
   const [subJudges, prizes, mainJudge, books] = await Promise.all([
     prisma.judgeProfile.findMany({
       where: {
@@ -31,9 +37,7 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
           select: { name: true },
         },
         selections: {
-          where: { status: { in: ["FORWARDED", "POSTED"] } },
-          orderBy: { createdAt: "desc" },
-          take: 1,
+          where: { competitionId },
           select: { status: true },
         },
       },
@@ -51,80 +55,79 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
     }),
     prisma.user.findFirst({
       where: { role: "JUDGE" },
-      select: { id: true, judgeProfile: { select: { id: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    competition
-      ? prisma.book.findMany({
-          where: {
-            submission: {
-              competitionId: competition.id,
-            },
-          },
+      select: {
+        id: true,
+        judgeProfile: {
           select: {
             id: true,
-            title: true,
-            status: true,
-            reference: true,
-            judgements: {
-              select: {
-                judgeId: true,
-                subReview: true,
-                mainReview: true,
-                prizeId: true,
-                selected: true,
-                selectionId: true,
-                selection: {
-                  select: {
-                    id: true,
-                    status: true,
-                  },
-                },
-              },
-            },
-            submission: {
-              select: {
-                reference: true,
-                createdAt: true,
-                entrant: {
-                  select: { name: true },
-                },
-                assignedJudge: {
-                  select: {
-                    id: true,
-                    user: { select: { name: true, id: true } },
-                  },
-                },
-                books: {
-                  select: { id: true, createdAt: true },
-                  orderBy: { createdAt: "asc" },
-                },
-                checkout: {
-                  select: { expectedAmountPence: true },
-                },
-              },
+            selections: {
+              where: { competitionId },
+              select: { id: true },
             },
           },
-          orderBy: [
-            { submission: { createdAt: "asc" } },
-            { createdAt: "asc" },
-          ],
-        })
-      : Promise.resolve([]),
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.book.findMany({
+      where: {
+        submission: {
+          competitionId,
+        },
+      },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        reference: true,
+        judgements: {
+          select: {
+            judgeId: true,
+            subReview: true,
+            mainReview: true,
+            prizeId: true,
+            accepted: true,
+          },
+        },
+        submission: {
+          select: {
+            reference: true,
+            createdAt: true,
+            entrant: {
+              select: { name: true },
+            },
+            assignedJudge: {
+              select: {
+                id: true,
+                user: { select: { name: true, id: true } },
+                selections: {
+                  where: { competitionId },
+                  select: { id: true, status: true },
+                },
+              },
+            },
+            books: {
+              select: { id: true, createdAt: true },
+              orderBy: { createdAt: "asc" },
+            },
+            checkout: {
+              select: { expectedAmountPence: true },
+            },
+          },
+        },
+      },
+      orderBy: [
+        { submission: { createdAt: "asc" } },
+        { createdAt: "asc" },
+      ],
+    }),
   ]);
 
   const mainJudgeUserId = mainJudge?.id ?? null;
-  const mainJudgeProfileId = mainJudge?.judgeProfile?.id ?? null;
-  const finalized = mainJudgeProfileId
-    ? Boolean(
-        await prisma.selection.findFirst({
-          where: { judgeId: mainJudgeProfileId, status: "FINALISED" },
-          select: { id: true },
-        })
-      )
-    : false;
+  const finalized = Boolean(mainJudge?.judgeProfile?.selections.length);
 
   return {
+    competitionId,
     subJudges: subJudges.map((judge) => ({
       id: judge.id,
       name: judge.user.name,
@@ -133,20 +136,17 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
     prizes,
     finalized,
     books: books.map((book) => {
-      const filterJudgeUserId = book.submission.assignedJudge?.user.id;
-      const filterJudgement =
-        (filterJudgeUserId
-          ? book.judgements.find((j) => j.judgeId === filterJudgeUserId)
-          : null) ??
-        book.judgements.find((j) => j.selectionId) ??
-        null;
+      const assignedJudge = book.submission.assignedJudge;
+      const filterJudgeUserId = assignedJudge?.user.id;
+      const filterJudgement = filterJudgeUserId
+        ? book.judgements.find((j) => j.judgeId === filterJudgeUserId) ?? null
+        : null;
       const mainJudgement = mainJudgeUserId
         ? book.judgements.find((j) => j.judgeId === mainJudgeUserId) ?? null
         : null;
-      const selection =
-        filterJudgement?.selection ??
-        book.judgements.find((j) => j.selectionId)?.selection ??
-        null;
+      const filterSelection = assignedJudge?.selections[0] ?? null;
+      const inSelection =
+        filterSelection !== null && SHORTLISTED_STATUSES.has(book.status);
       const siblingIds = book.submission.books.map((b) => b.id);
       const bookIndexFromApplicant = siblingIds.indexOf(book.id) + 1;
       const bookCount = Math.max(siblingIds.length, 1);
@@ -164,17 +164,17 @@ export async function getJudgeDashboardData(): Promise<JudgeDashboardData> {
         bookTitle: book.title,
         dateReceived: book.submission.createdAt.toISOString(),
         status: book.status,
-        filterJudgeId: book.submission.assignedJudge?.id ?? null,
-        filterJudgeName: book.submission.assignedJudge?.user.name ?? null,
+        filterJudgeId: assignedJudge?.id ?? null,
+        filterJudgeName: assignedJudge?.user.name ?? null,
         subReview: filterJudgement?.subReview?.trim() ?? "",
         mainReview: mainJudgement?.mainReview?.trim() ?? "",
         booksFromApplicant: siblingIds.length,
         bookIndexFromApplicant: Math.max(bookIndexFromApplicant, 1),
-        inSelection: Boolean(selection?.id ?? filterJudgement?.selectionId),
-        selectionId: selection?.id ?? filterJudgement?.selectionId ?? null,
-        selectionStatus: selection?.status ?? null,
+        inSelection,
+        selectionStatus:
+          inSelection && filterSelection ? filterSelection.status : null,
         prizeId: mainJudgement?.prizeId ?? null,
-        selected: mainJudgement?.selected ?? null,
+        accepted: mainJudgement?.accepted ?? null,
         chargeAmountGBP,
       };
     }),

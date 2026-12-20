@@ -1,23 +1,35 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { BookStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { auth } from "@/auth";
 import { getBooksPerSelection } from "@/lib/judgeAssignment";
+import {
+  buildSelectionReference,
+  getCompetitionOrThrow,
+} from "@/lib/judgingCompetition";
 import { prisma } from "@/lib/prisma";
 
 type SubJudgeActorOptions = {
+  /** Competition shown on the dashboard; every action is limited to it. */
+  competitionId: string;
   /** When the caller is ADMIN, act as this filter-judge user. */
   asJudgeUserId?: string;
 };
 
-async function requireSubJudge(options?: SubJudgeActorOptions) {
+const SUBMITTED_MESSAGE = "Your shortlist has already been submitted.";
+
+async function requireSubJudge(options: SubJudgeActorOptions) {
   const session = await auth();
   const userId = session?.user?.id;
 
   if (!userId) {
     throw new Error("You must be signed in.");
+  }
+
+  if (!options?.competitionId) {
+    throw new Error("Choose a competition before making changes.");
   }
 
   const user = await prisma.user.findUnique({
@@ -34,7 +46,7 @@ async function requireSubJudge(options?: SubJudgeActorOptions) {
   }
 
   if (user.role === "ADMIN") {
-    const asJudgeUserId = options?.asJudgeUserId;
+    const asJudgeUserId = options.asJudgeUserId;
     if (!asJudgeUserId) {
       throw new Error("Select a filter judge view before making changes.");
     }
@@ -55,6 +67,7 @@ async function requireSubJudge(options?: SubJudgeActorOptions) {
     return {
       userId: target.id,
       judgeProfileId: target.judgeProfile.id,
+      competitionId: options.competitionId,
     };
   }
 
@@ -65,18 +78,41 @@ async function requireSubJudge(options?: SubJudgeActorOptions) {
   return {
     userId: user.id,
     judgeProfileId: user.judgeProfile.id,
+    competitionId: options.competitionId,
   };
+}
+
+async function hasSubmittedSelection(
+  judgeProfileId: string,
+  competitionId: string
+): Promise<boolean> {
+  const selection = await prisma.selection.findUnique({
+    where: { judgeId_competitionId: { judgeId: judgeProfileId, competitionId } },
+    select: { id: true },
+  });
+  return selection !== null;
+}
+
+async function assertNotSubmitted(judgeProfileId: string, competitionId: string) {
+  if (await hasSubmittedSelection(judgeProfileId, competitionId)) {
+    throw new Error(SUBMITTED_MESSAGE);
+  }
+}
+
+function assignedBookWhere(
+  judgeProfileId: string,
+  competitionId: string
+): Prisma.BookWhereInput {
+  return { submission: { assignedJudgeId: judgeProfileId, competitionId } };
 }
 
 async function assertBookAssignedToJudge(
   bookId: string,
-  judgeProfileId: string
+  judgeProfileId: string,
+  competitionId: string
 ) {
   const book = await prisma.book.findFirst({
-    where: {
-      id: bookId,
-      submission: { assignedJudgeId: judgeProfileId },
-    },
+    where: { id: bookId, ...assignedBookWhere(judgeProfileId, competitionId) },
     select: {
       id: true,
       status: true,
@@ -90,26 +126,25 @@ async function assertBookAssignedToJudge(
   return book;
 }
 
-function assertEditable(status: BookStatus) {
-  if (
-    status === "SUB_FORWARDED" ||
-    status === "SUB_POSTED" ||
-    status === "MAIN_RECEIVED" ||
-    status === "MAIN_REJECTED" ||
-    status === "PRIZEWINNER"
-  ) {
-    throw new Error("Your shortlist has already been submitted.");
-  }
+async function findAssignedBook(
+  bookId: string,
+  judgeProfileId: string,
+  competitionId: string
+) {
+  return prisma.book.findFirst({
+    where: { id: bookId, ...assignedBookWhere(judgeProfileId, competitionId) },
+    select: { id: true, status: true },
+  });
 }
 
 export async function saveSubJudgeReview(
   bookId: string,
   feedback: string,
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
-  const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
-  assertEditable(book.status);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  const book = await assertBookAssignedToJudge(bookId, judgeProfileId, competitionId);
+  await assertNotSubmitted(judgeProfileId, competitionId);
 
   if (book.status === "SUBMITTED") {
     throw new Error("Mark the book as received before writing a review.");
@@ -134,24 +169,14 @@ export async function saveSubJudgeReview(
   revalidatePath("/dashboard");
 }
 
-function isEditableStatus(status: BookStatus): boolean {
-  return !(
-    status === "SUB_FORWARDED" ||
-    status === "SUB_POSTED" ||
-    status === "MAIN_RECEIVED" ||
-    status === "MAIN_REJECTED" ||
-    status === "PRIZEWINNER"
-  );
-}
-
 export async function setSubJudgeReceived(
   bookId: string,
   received: boolean,
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
-  const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
-  assertEditable(book.status);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  const book = await assertBookAssignedToJudge(bookId, judgeProfileId, competitionId);
+  await assertNotSubmitted(judgeProfileId, competitionId);
 
   if (received) {
     if (book.status !== "SUBMITTED") {
@@ -166,7 +191,7 @@ export async function setSubJudgeReceived(
     if (
       book.status !== "SUB_RECEIVED" &&
       book.status !== "SUB_REJECTED" &&
-      book.status !== "SUB_SELECTED"
+      book.status !== "SUB_ACCEPTED"
     ) {
       throw new Error("This book can no longer be marked as not received.");
     }
@@ -179,7 +204,7 @@ export async function setSubJudgeReceived(
       prisma.judgement.updateMany({
         where: { bookId, judgeId: userId },
         data: {
-          selected: false,
+          accepted: false,
           judgedAt: null,
         },
       }),
@@ -192,25 +217,19 @@ export async function setSubJudgeReceived(
 /** Bulk reset → SUBMITTED. Skips books already reset or locked. Never throws per-book. */
 export async function bulkSubJudgeReset(
   bookIds: string[],
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  if (await hasSubmittedSelection(judgeProfileId, competitionId)) return;
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
-    const book = await prisma.book.findFirst({
-      where: {
-        id: bookId,
-        submission: { assignedJudgeId: judgeProfileId },
-      },
-      select: { id: true, status: true },
-    });
-    if (!book || !isEditableStatus(book.status)) continue;
-    if (book.status === "SUBMITTED") continue;
+    const book = await findAssignedBook(bookId, judgeProfileId, competitionId);
+    if (!book) continue;
     if (
       book.status !== "SUB_RECEIVED" &&
       book.status !== "SUB_REJECTED" &&
-      book.status !== "SUB_SELECTED"
+      book.status !== "SUB_ACCEPTED"
     ) {
       continue;
     }
@@ -223,7 +242,7 @@ export async function bulkSubJudgeReset(
       prisma.judgement.updateMany({
         where: { bookId, judgeId: userId },
         data: {
-          selected: false,
+          accepted: false,
           judgedAt: null,
         },
       }),
@@ -236,21 +255,15 @@ export async function bulkSubJudgeReset(
 /** Bulk mark received. Skips books already received or locked. Never throws per-book. */
 export async function bulkSubJudgeMarkReceived(
   bookIds: string[],
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { judgeProfileId } = await requireSubJudge(options);
+  const { judgeProfileId, competitionId } = await requireSubJudge(options);
+  if (await hasSubmittedSelection(judgeProfileId, competitionId)) return;
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
-    const book = await prisma.book.findFirst({
-      where: {
-        id: bookId,
-        submission: { assignedJudgeId: judgeProfileId },
-      },
-      select: { id: true, status: true },
-    });
-    if (!book || !isEditableStatus(book.status)) continue;
-    if (book.status !== "SUBMITTED") continue;
+    const book = await findAssignedBook(bookId, judgeProfileId, competitionId);
+    if (!book || book.status !== "SUBMITTED") continue;
 
     await prisma.book.update({
       where: { id: bookId },
@@ -264,21 +277,15 @@ export async function bulkSubJudgeMarkReceived(
 /** Bulk reject → SUB_REJECTED. Skips already rejected or locked. Never throws per-book. */
 export async function bulkSubJudgeReject(
   bookIds: string[],
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  if (await hasSubmittedSelection(judgeProfileId, competitionId)) return;
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
-    const book = await prisma.book.findFirst({
-      where: {
-        id: bookId,
-        submission: { assignedJudgeId: judgeProfileId },
-      },
-      select: { id: true, status: true },
-    });
-    if (!book || !isEditableStatus(book.status)) continue;
-    if (book.status === "SUB_REJECTED") continue;
+    const book = await findAssignedBook(bookId, judgeProfileId, competitionId);
+    if (!book || book.status === "SUB_REJECTED") continue;
 
     const existing = await prisma.judgement.findUnique({
       where: {
@@ -300,11 +307,11 @@ export async function bulkSubJudgeReject(
           judgeId: userId,
           subReview: existing?.subReview ?? null,
           judgedAt: new Date(),
-          selected: false,
+          accepted: false,
         },
         update: {
           judgedAt: new Date(),
-          selected: false,
+          accepted: false,
         },
       }),
     ]);
@@ -313,31 +320,25 @@ export async function bulkSubJudgeReject(
   revalidatePath("/dashboard");
 }
 
-/** Bulk select → SUB_SELECTED. Skips already selected, full shortlist, or locked. Never throws per-book. */
+/** Bulk select → SUB_ACCEPTED. Skips already selected, full shortlist, or locked. Never throws per-book. */
 export async function bulkSubJudgeSelect(
   bookIds: string[],
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  if (await hasSubmittedSelection(judgeProfileId, competitionId)) return;
   const uniqueIds = [...new Set(bookIds)];
   const capacity = getBooksPerSelection();
 
   for (const bookId of uniqueIds) {
-    const book = await prisma.book.findFirst({
-      where: {
-        id: bookId,
-        submission: { assignedJudgeId: judgeProfileId },
-      },
-      select: { id: true, status: true },
-    });
-    if (!book || !isEditableStatus(book.status)) continue;
-    if (book.status === "SUB_SELECTED") continue;
+    const book = await findAssignedBook(bookId, judgeProfileId, competitionId);
+    if (!book || book.status === "SUB_ACCEPTED") continue;
 
     const selectedCount = await prisma.book.count({
       where: {
         id: { not: bookId },
-        status: "SUB_SELECTED",
-        submission: { assignedJudgeId: judgeProfileId },
+        status: "SUB_ACCEPTED",
+        ...assignedBookWhere(judgeProfileId, competitionId),
       },
     });
     if (selectedCount >= capacity) continue;
@@ -351,7 +352,7 @@ export async function bulkSubJudgeSelect(
     await prisma.$transaction([
       prisma.book.update({
         where: { id: bookId },
-        data: { status: "SUB_SELECTED" },
+        data: { status: "SUB_ACCEPTED" },
       }),
       prisma.judgement.upsert({
         where: {
@@ -362,10 +363,10 @@ export async function bulkSubJudgeSelect(
           judgeId: userId,
           subReview: existing?.subReview ?? null,
           judgedAt: null,
-          selected: true,
+          accepted: true,
         },
         update: {
-          selected: true,
+          accepted: true,
           judgedAt: null,
         },
       }),
@@ -378,11 +379,11 @@ export async function bulkSubJudgeSelect(
 export async function setSubJudgePassed(
   bookId: string,
   passed: boolean,
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
-  const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
-  assertEditable(book.status);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  const book = await assertBookAssignedToJudge(bookId, judgeProfileId, competitionId);
+  await assertNotSubmitted(judgeProfileId, competitionId);
 
   if (book.status === "SUBMITTED") {
     throw new Error("Mark the book as received before rejecting.");
@@ -409,11 +410,11 @@ export async function setSubJudgePassed(
           judgeId: userId,
           subReview: existing?.subReview ?? null,
           judgedAt: new Date(),
-          selected: false,
+          accepted: false,
         },
         update: {
           judgedAt: new Date(),
-          selected: false,
+          accepted: false,
         },
       }),
     ]);
@@ -432,11 +433,11 @@ export async function setSubJudgePassed(
           judgeId: userId,
           subReview: existing?.subReview ?? null,
           judgedAt: null,
-          selected: false,
+          accepted: false,
         },
         update: {
           judgedAt: null,
-          selected: false,
+          accepted: false,
         },
       }),
     ]);
@@ -448,11 +449,11 @@ export async function setSubJudgePassed(
 export async function setSubJudgeSelected(
   bookId: string,
   shortlisted: boolean,
-  options?: SubJudgeActorOptions
+  options: SubJudgeActorOptions
 ) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
-  const book = await assertBookAssignedToJudge(bookId, judgeProfileId);
-  assertEditable(book.status);
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  const book = await assertBookAssignedToJudge(bookId, judgeProfileId, competitionId);
+  await assertNotSubmitted(judgeProfileId, competitionId);
 
   if (book.status === "SUBMITTED") {
     throw new Error("Mark the book as received before shortlisting.");
@@ -468,8 +469,8 @@ export async function setSubJudgeSelected(
     const selectedCount = await prisma.book.count({
       where: {
         id: { not: bookId },
-        status: "SUB_SELECTED",
-        submission: { assignedJudgeId: judgeProfileId },
+        status: "SUB_ACCEPTED",
+        ...assignedBookWhere(judgeProfileId, competitionId),
       },
     });
 
@@ -480,7 +481,7 @@ export async function setSubJudgeSelected(
     await prisma.$transaction([
       prisma.book.update({
         where: { id: bookId },
-        data: { status: "SUB_SELECTED" },
+        data: { status: "SUB_ACCEPTED" },
       }),
       prisma.judgement.upsert({
         where: {
@@ -491,10 +492,10 @@ export async function setSubJudgeSelected(
           judgeId: userId,
           subReview: existing?.subReview ?? null,
           judgedAt: null,
-          selected: true,
+          accepted: true,
         },
         update: {
-          selected: true,
+          accepted: true,
           judgedAt: null,
         },
       }),
@@ -514,10 +515,10 @@ export async function setSubJudgeSelected(
           judgeId: userId,
           subReview: existing?.subReview ?? null,
           judgedAt: null,
-          selected: false,
+          accepted: false,
         },
         update: {
-          selected: false,
+          accepted: false,
           judgedAt: null,
         },
       }),
@@ -527,13 +528,13 @@ export async function setSubJudgeSelected(
   revalidatePath("/dashboard");
 }
 
-export async function submitJudgeSelection(options?: SubJudgeActorOptions) {
-  const { userId, judgeProfileId } = await requireSubJudge(options);
+export async function submitJudgeSelection(options: SubJudgeActorOptions) {
+  const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
+  const competition = await getCompetitionOrThrow(competitionId);
+  await assertNotSubmitted(judgeProfileId, competitionId);
 
   const assignedBooks = await prisma.book.findMany({
-    where: {
-      submission: { assignedJudgeId: judgeProfileId },
-    },
+    where: assignedBookWhere(judgeProfileId, competitionId),
     select: {
       id: true,
       status: true,
@@ -548,15 +549,6 @@ export async function submitJudgeSelection(options?: SubJudgeActorOptions) {
     },
   });
 
-  if (
-    assignedBooks.some(
-      (book) =>
-        book.status === "SUB_FORWARDED" || book.status === "SUB_POSTED"
-    )
-  ) {
-    throw new Error("Your shortlist has already been submitted.");
-  }
-
   const shortlistTarget = Math.min(
     getBooksPerSelection(),
     assignedBooks.length
@@ -566,7 +558,7 @@ export async function submitJudgeSelection(options?: SubJudgeActorOptions) {
   }
 
   const selected = assignedBooks.filter(
-    (book) => book.status === "SUB_SELECTED"
+    (book) => book.status === "SUB_ACCEPTED"
   );
 
   if (selected.length !== shortlistTarget) {
@@ -575,8 +567,7 @@ export async function submitJudgeSelection(options?: SubJudgeActorOptions) {
     );
   }
 
-  const selectedIds = selected.map((book) => book.id);
-  const selectedIdSet = new Set(selectedIds);
+  const selectedIdSet = new Set(selected.map((book) => book.id));
   const rejectIds = assignedBooks
     .filter(
       (book) =>
@@ -584,106 +575,81 @@ export async function submitJudgeSelection(options?: SubJudgeActorOptions) {
     )
     .map((book) => book.id);
 
-  await prisma.$transaction(async (tx) => {
-    const selection = await tx.selection.create({
-      data: {
-        judgeId: judgeProfileId,
-        status: "FORWARDED",
-        reference: buildSelectionReference(userId),
-      },
-    });
-
-    await tx.book.updateMany({
-      where: { id: { in: selectedIds } },
-      data: { status: "SUB_FORWARDED" },
-    });
-
-    if (rejectIds.length > 0) {
-      await tx.book.updateMany({
-        where: { id: { in: rejectIds } },
-        data: { status: "SUB_REJECTED" },
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.selection.create({
+        data: {
+          judgeId: judgeProfileId,
+          competitionId,
+          status: "SELECTED",
+          reference: buildSelectionReference("FJ", userId, competition.startDate),
+        },
       });
-    }
 
-    const judgedAt = new Date();
-    await Promise.all(
-      assignedBooks.map((book) => {
-        const isSelected = selectedIdSet.has(book.id);
-        const existing = book.judgements[0];
-        const existingSubReview = existing?.subReview ?? null;
-        const alreadyJudged = Boolean(existing?.judgedAt);
-
-        return tx.judgement.upsert({
-          where: {
-            bookId_judgeId: { bookId: book.id, judgeId: userId },
-          },
-          create: {
-            bookId: book.id,
-            judgeId: userId,
-            selectionId: isSelected ? selection.id : null,
-            subReview: existingSubReview,
-            selected: isSelected,
-            judgedAt,
-          },
-          update: {
-            selectionId: isSelected ? selection.id : null,
-            selected: isSelected,
-            ...(alreadyJudged ? {} : { judgedAt }),
-          },
+      if (rejectIds.length > 0) {
+        await tx.book.updateMany({
+          where: { id: { in: rejectIds } },
+          data: { status: "SUB_REJECTED" },
         });
-      })
-    );
-  });
+      }
+
+      const judgedAt = new Date();
+      await Promise.all(
+        assignedBooks.map((book) => {
+          const isSelected = selectedIdSet.has(book.id);
+          const existing = book.judgements[0];
+          const existingSubReview = existing?.subReview ?? null;
+          const alreadyJudged = Boolean(existing?.judgedAt);
+
+          return tx.judgement.upsert({
+            where: {
+              bookId_judgeId: { bookId: book.id, judgeId: userId },
+            },
+            create: {
+              bookId: book.id,
+              judgeId: userId,
+              subReview: existingSubReview,
+              accepted: isSelected,
+              judgedAt,
+            },
+            update: {
+              accepted: isSelected,
+              ...(alreadyJudged ? {} : { judgedAt }),
+            },
+          });
+        })
+      );
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new Error(SUBMITTED_MESSAGE);
+    }
+    throw error;
+  }
 
   revalidatePath("/dashboard");
 }
 
-function buildSelectionReference(userId: string): string {
-  return (
-    `FJ-${new Date().getUTCFullYear()}-` +
-    userId.replace(/-/g, "").slice(0, 8).toUpperCase()
-  );
-}
+export async function markSubJudgeShortlistPosted(options: SubJudgeActorOptions) {
+  const { judgeProfileId, competitionId } = await requireSubJudge(options);
 
-export async function markSubJudgeShortlistPosted(
-  options?: SubJudgeActorOptions
-) {
-  const { judgeProfileId } = await requireSubJudge(options);
-
-  const forwarded = await prisma.book.findMany({
-    where: {
-      status: "SUB_FORWARDED",
-      submission: { assignedJudgeId: judgeProfileId },
-    },
-    select: { id: true },
+  const { count } = await prisma.selection.updateMany({
+    where: { judgeId: judgeProfileId, competitionId, status: "SELECTED" },
+    data: { status: "POSTED" },
   });
 
-  if (forwarded.length === 0) {
-    const alreadyPosted = await prisma.book.count({
-      where: {
-        status: "SUB_POSTED",
-        submission: { assignedJudgeId: judgeProfileId },
-      },
+  if (count === 0) {
+    const alreadyPosted = await prisma.selection.findFirst({
+      where: { judgeId: judgeProfileId, competitionId, status: "POSTED" },
+      select: { id: true },
     });
-    if (alreadyPosted > 0) {
-      return;
+    if (!alreadyPosted) {
+      throw new Error("Submit your selection before marking books as posted.");
     }
-    throw new Error("Submit your selection before marking books as posted.");
   }
-
-  await prisma.$transaction([
-    prisma.book.updateMany({
-      where: { id: { in: forwarded.map((book) => book.id) } },
-      data: { status: "SUB_POSTED" },
-    }),
-    prisma.selection.updateMany({
-      where: {
-        judgeId: judgeProfileId,
-        status: "FORWARDED",
-      },
-      data: { status: "POSTED" },
-    }),
-  ]);
 
   revalidatePath("/dashboard");
 }

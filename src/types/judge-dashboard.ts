@@ -36,22 +36,23 @@ export type JudgeDashboardBook = {
   mainReview: string;
   booksFromApplicant: number;
   bookIndexFromApplicant: number;
-  /** Book belongs to a filter-judge Selection. */
+  /** Shortlisted, and its filter judge has submitted their Selection for this competition. */
   inSelection: boolean;
-  selectionId: string | null;
   selectionStatus: SelectionStatus | null;
-  /** Prize assigned on the selection judgement, if any. */
+  /** Prize assigned on the main-judge judgement, if any. */
   prizeId: string | null;
-  /** Main-judge judgement.selected (null when no main judgement yet). */
-  selected: boolean | null;
+  /** Main-judge judgement.accepted (null when no main judgement yet). */
+  accepted: boolean | null;
   /** Entry fee attributed to this book (GBP), from its checkout when paid. */
   chargeAmountGBP: number | null;
 };
 
 export type JudgeDashboardData = {
+  /** Competition these books belong to; passed back with every action. */
+  competitionId: string;
   subJudges: JudgeSubJudgeSubmission[];
   books: JudgeDashboardBook[];
   prizes: JudgeDashboardPrize[];
-  /** True when the main judge has created a FINALISED selection. */
+  /** True when the main judge has a Selection for this competition (placements finalised). */
   finalized: boolean;
 };

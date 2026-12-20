@@ -38,6 +38,8 @@ type JudgeDashboardProps = {
   onSignOut: () => void;
   /** Hide title / sign-out chrome when embedded in the admin view switcher. */
   hideHeader?: boolean;
+  /** "Competition being judged" dropdown, shown under the header. */
+  competitionSelect?: ReactNode;
 };
 
 type StatusFilter =
@@ -71,7 +73,7 @@ function statusLabelForBook(
   if (book.inSelection) {
     if (book.status === "MAIN_RECEIVED") return "Received";
     if (book.status === "MAIN_REJECTED") return "Rejected";
-    if (book.status === "PRIZEWINNER") {
+    if (book.status === "MAIN_ACCEPTED") {
       return prizeName?.trim() || "Prizewinner";
     }
     return book.selectionStatus === "POSTED"
@@ -84,7 +86,7 @@ function statusLabelForBook(
       return "Not received";
     case "SUB_RECEIVED":
       return "Filter received";
-    case "SUB_SELECTED":
+    case "SUB_ACCEPTED":
       return "Filter selected";
     case "SUB_REJECTED":
       return "Filter rejected";
@@ -98,7 +100,7 @@ function statusToneForBook(
   inSelection: boolean
 ): JudgingTableRow["statusTone"] {
   if (status === "SUB_REJECTED" || status === "MAIN_REJECTED") return "rejected";
-  if (status === "PRIZEWINNER") return "prizewinner";
+  if (status === "MAIN_ACCEPTED") return "prizewinner";
   if (!inSelection) return "awaiting_selection";
   return "default";
 }
@@ -107,7 +109,7 @@ function isMainReceivedStatus(status: BookStatus): boolean {
   return (
     status === "MAIN_RECEIVED" ||
     status === "MAIN_REJECTED" ||
-    status === "PRIZEWINNER"
+    status === "MAIN_ACCEPTED"
   );
 }
 
@@ -127,7 +129,8 @@ function bookMatchesStatusFilter(
       return book.status === "SUBMITTED";
     case "being_judged_by_filter":
       return (
-        book.status === "SUB_RECEIVED" || book.status === "SUB_SELECTED"
+        book.status === "SUB_RECEIVED" ||
+        (book.status === "SUB_ACCEPTED" && !book.inSelection)
       );
     case "selected_by_filter":
       return (
@@ -137,19 +140,19 @@ function bookMatchesStatusFilter(
       );
     case "received_by_me":
       return (
-        book.status === "MAIN_RECEIVED" || book.status === "PRIZEWINNER"
+        book.status === "MAIN_RECEIVED" || book.status === "MAIN_ACCEPTED"
       );
     case "rejected":
       return (
         book.status === "SUB_REJECTED" || book.status === "MAIN_REJECTED"
       );
     case "longlisted":
-      return book.status === "PRIZEWINNER" && prizeName === "Longlist";
+      return book.status === "MAIN_ACCEPTED" && prizeName === "Longlist";
     case "shortlisted":
-      return book.status === "PRIZEWINNER" && prizeName === "Shortlist";
+      return book.status === "MAIN_ACCEPTED" && prizeName === "Shortlist";
     case "winner":
       return (
-        book.status === "PRIZEWINNER" &&
+        book.status === "MAIN_ACCEPTED" &&
         prizeName !== "Longlist" &&
         prizeName !== "Shortlist"
       );
@@ -171,7 +174,7 @@ function formatEntryReference(
 }
 
 function finalisedStatusGroup(book: JudgeDashboardBook): 0 | 1 | 2 {
-  if (book.status === "PRIZEWINNER") return 0;
+  if (book.status === "MAIN_ACCEPTED") return 0;
   if (book.status === "SUB_REJECTED") return 2;
   return 1;
 }
@@ -227,7 +230,7 @@ function bookToRow(
       book.prizeId != null
         ? (prizeDisplayOrderById.get(book.prizeId) ?? 0)
         : null,
-    judgementSelected: book.selected,
+    judgementAccepted: book.accepted,
   };
 }
 
@@ -261,8 +264,10 @@ export default function JudgeDashboard({
   data,
   onSignOut,
   hideHeader = false,
+  competitionSelect,
 }: JudgeDashboardProps) {
   const title = "Dashboard";
+  const { competitionId } = data;
   const [searchQuery, setSearchQuery] = useState("");
   const [judgeFilter, setJudgeFilter] = useState<string[]>([]);
   const [placementFilter, setPlacementFilter] = useState<string[]>([]);
@@ -467,19 +472,19 @@ export default function JudgeDashboard({
 
   function bulkReset() {
     runBulkAction("reset", async (ids) => {
-      await bulkMainJudgeReset(ids);
+      await bulkMainJudgeReset(ids, competitionId);
     });
   }
 
   function bulkMarkReceived() {
     runBulkAction("received", async (ids) => {
-      await bulkMainJudgeMarkReceived(ids);
+      await bulkMainJudgeMarkReceived(ids, competitionId);
     });
   }
 
   function bulkReject() {
     runBulkAction("reject", async (ids) => {
-      await bulkMainJudgeReject(ids);
+      await bulkMainJudgeReject(ids, competitionId);
     });
   }
 
@@ -487,7 +492,7 @@ export default function JudgeDashboard({
     if (!bulkPrizeChoice) return;
     const prizeId = bulkPrizeChoice;
     runBulkAction("prize", async (ids) => {
-      await bulkMainJudgePrize(ids, prizeId);
+      await bulkMainJudgePrize(ids, prizeId, competitionId);
       setBulkPrizeChoice("");
     });
   }
@@ -600,7 +605,7 @@ export default function JudgeDashboard({
                   if (pendingBookIds.has(book.id)) return;
                   runAction(
                     async () => {
-                      await setMainJudgeReceived(book.id, !mainReceived);
+                      await setMainJudgeReceived(book.id, !mainReceived, competitionId);
                     },
                     { bookId: book.id }
                   );
@@ -624,7 +629,7 @@ export default function JudgeDashboard({
                         if (pendingBookIds.has(book.id)) return;
                         runAction(
                           async () => {
-                            await setMainJudgeRejected(book.id, !rejected);
+                            await setMainJudgeRejected(book.id, !rejected, competitionId);
                           },
                           { bookId: book.id }
                         );
@@ -650,7 +655,7 @@ export default function JudgeDashboard({
                         const value = e.target.value;
                         runAction(
                           async () => {
-                            await setMainJudgePrize(book.id, value || null);
+                            await setMainJudgePrize(book.id, value || null, competitionId);
                           },
                           { bookId: book.id }
                         );
@@ -714,7 +719,7 @@ export default function JudgeDashboard({
                   if (draft.trim() === book.mainReview.trim()) return;
                   runAction(
                     async () => {
-                      await saveMainJudgeReview(book.id, draft);
+                      await saveMainJudgeReview(book.id, draft, competitionId);
                     },
                     { bookId: book.id }
                   );
@@ -750,6 +755,8 @@ export default function JudgeDashboard({
           </p>
         </div>
       )}
+
+      {competitionSelect}
 
       {!finalized && (
         <div>
@@ -1208,7 +1215,7 @@ export default function JudgeDashboard({
                   setConfirmFinaliseOpen(false);
                   setFinalisePending(true);
                   setActionError("");
-                  void finaliseMainJudgePlacements()
+                  void finaliseMainJudgePlacements(competitionId)
                     .then(() => {
                       setFinalized(true);
                     })

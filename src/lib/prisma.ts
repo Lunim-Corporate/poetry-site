@@ -7,7 +7,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Bump when regenerating after schema changes so dev HMR drops a stale client. */
-const PRISMA_SCHEMA_VERSION = "selection-finalised-v1";
+const PRISMA_SCHEMA_VERSION = "book-status-accepted-v1";
 
 if (
   process.env.NODE_ENV !== "production" &&
