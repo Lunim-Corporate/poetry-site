@@ -517,7 +517,6 @@ export default function JudgeDashboard({
     const prizeId = bulkPrizeChoice;
     runBulkAction("prize", async (ids) => {
       await bulkMainJudgePrize(ids, prizeId, competitionId);
-      setBulkPrizeChoice("");
     });
   }
 
