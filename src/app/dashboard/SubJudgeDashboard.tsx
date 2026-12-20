@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { Star } from "lucide-react";
 
 import ShippingAddressPanel from "@/components/ShippingAddressPanel";
@@ -21,6 +28,8 @@ import {
   setSubJudgeSelected,
   submitJudgeSelection,
 } from "@/app/dashboard/subjudge-actions";
+
+import RowActionButton from "./RowActionButton";
 
 type EntriesFilter =
   | "all"
@@ -128,7 +137,9 @@ export default function SubJudgeDashboard({
   const [bulkPendingAction, setBulkPendingAction] = useState<
     "reset" | "received" | "reject" | "select" | "submit" | "posted" | null
   >(null);
-  const bulkPending = bulkPendingAction !== null;
+  const [bulkTransitionPending, startBulkTransition] = useTransition();
+  const activeBulkAction = bulkTransitionPending ? bulkPendingAction : null;
+  const bulkPending = activeBulkAction !== null;
   const [actionError, setActionError] = useState("");
   const [rowWarning, setRowWarning] = useState<{
     bookId: string;
@@ -309,9 +320,23 @@ export default function SubJudgeDashboard({
         return next;
       });
     }
-    if (bulkAction) setBulkPendingAction(bulkAction);
+    if (bulkAction) {
+      setBulkPendingAction(bulkAction);
+      return new Promise<void>((resolve) => {
+        startBulkTransition(async () => {
+          try {
+            await action();
+          } catch (error) {
+            setActionError(
+              error instanceof Error ? error.message : "Something went wrong."
+            );
+          }
+          resolve();
+        });
+      });
+    }
 
-    void action()
+    return action()
       .catch((error: unknown) => {
         setActionError(
           error instanceof Error ? error.message : "Something went wrong."
@@ -325,8 +350,13 @@ export default function SubJudgeDashboard({
             return next;
           });
         }
-        if (bulkAction) setBulkPendingAction(null);
       });
+  }
+
+  function openLockedNoticeIfSubmitted(event: MouseEvent<HTMLButtonElement>) {
+    if (!submitted) return;
+    event.preventDefault();
+    setForwardedLockedOpen(true);
   }
 
   function toggleReceived(id: string) {
@@ -337,7 +367,7 @@ export default function SubJudgeDashboard({
     const book = books.find((item) => item.id === id);
     if (!book) return;
 
-    runAction(
+    return runAction(
       async () => {
         await setSubJudgeReceived(id, !book.received, actorOptions);
       },
@@ -352,7 +382,7 @@ export default function SubJudgeDashboard({
 
     const alreadyPassed = passedIds.has(id);
 
-    runAction(
+    return runAction(
       async () => {
         await setSubJudgePassed(id, !alreadyPassed, actorOptions);
       },
@@ -374,7 +404,7 @@ export default function SubJudgeDashboard({
       return;
     }
 
-    runAction(
+    return runAction(
       async () => {
         await saveSubJudgeReview(id, getReviewText(id), actorOptions);
         await setSubJudgeSelected(id, !alreadyStarred, actorOptions);
@@ -549,50 +579,29 @@ export default function SubJudgeDashboard({
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (submitted) {
-                  setForwardedLockedOpen(true);
-                  return;
-                }
-                toggleReceived(book.id);
-              }}
-              disabled={pendingBookIds.has(book.id)}
+            <RowActionButton
+              onClick={openLockedNoticeIfSubmitted}
+              action={() => toggleReceived(book.id)}
               aria-pressed={received}
               className={receivedButtonClass}
             >
               {received ? "Received" : "Mark as received"}
-            </button>
+            </RowActionButton>
             {received && (
               <>
                 {(!submitted || passed) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (submitted) {
-                        setForwardedLockedOpen(true);
-                        return;
-                      }
-                      togglePassed(book.id);
-                    }}
-                    disabled={pendingBookIds.has(book.id)}
+                  <RowActionButton
+                    onClick={openLockedNoticeIfSubmitted}
+                    action={() => togglePassed(book.id)}
                     className={rejectButtonClass}
                   >
                     {passed ? "Rejected" : "Reject"}
-                  </button>
+                  </RowActionButton>
                 )}
                 {(!submitted || starred) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (submitted) {
-                        setForwardedLockedOpen(true);
-                        return;
-                      }
-                      toggleStar(book.id);
-                    }}
-                    disabled={pendingBookIds.has(book.id)}
+                  <RowActionButton
+                    onClick={openLockedNoticeIfSubmitted}
+                    action={() => toggleStar(book.id)}
                     aria-disabled={selectionFull || undefined}
                     title={
                       starred
@@ -615,7 +624,7 @@ export default function SubJudgeDashboard({
                       strokeWidth={2}
                     />
                     {starred ? "Selected" : "Select"}
-                  </button>
+                  </RowActionButton>
                 )}
               </>
             )}
@@ -823,11 +832,11 @@ export default function SubJudgeDashboard({
                     type="button"
                     onClick={bulkReset}
                     disabled={bulkPending}
-                    aria-busy={bulkPendingAction === "reset"}
+                    aria-busy={activeBulkAction === "reset"}
                     className={bulkActionButtonClass}
                   >
                     <BulkControlLabel
-                      pending={bulkPendingAction === "reset"}
+                      pending={activeBulkAction === "reset"}
                       label="Reset"
                     />
                   </button>
@@ -835,11 +844,11 @@ export default function SubJudgeDashboard({
                     type="button"
                     onClick={bulkMarkReceived}
                     disabled={bulkPending}
-                    aria-busy={bulkPendingAction === "received"}
+                    aria-busy={activeBulkAction === "received"}
                     className={bulkActionButtonClass}
                   >
                     <BulkControlLabel
-                      pending={bulkPendingAction === "received"}
+                      pending={activeBulkAction === "received"}
                       label="Mark as received"
                     />
                   </button>
@@ -847,11 +856,11 @@ export default function SubJudgeDashboard({
                     type="button"
                     onClick={bulkReject}
                     disabled={bulkPending}
-                    aria-busy={bulkPendingAction === "reject"}
+                    aria-busy={activeBulkAction === "reject"}
                     className={bulkActionButtonClass}
                   >
                     <BulkControlLabel
-                      pending={bulkPendingAction === "reject"}
+                      pending={activeBulkAction === "reject"}
                       label="Reject"
                     />
                   </button>
@@ -859,12 +868,12 @@ export default function SubJudgeDashboard({
                     type="button"
                     onClick={bulkSelect}
                     disabled={bulkPending}
-                    aria-busy={bulkPendingAction === "select"}
+                    aria-busy={activeBulkAction === "select"}
                     className={`${bulkActionButtonClass} relative whitespace-nowrap`}
                   >
                     <Star
                       className={`w-5 h-5 shrink-0${
-                        bulkPendingAction === "select" ? " invisible" : ""
+                        activeBulkAction === "select" ? " invisible" : ""
                       }`}
                       fill="none"
                       strokeWidth={2}
@@ -872,12 +881,12 @@ export default function SubJudgeDashboard({
                     />
                     <span
                       className={
-                        bulkPendingAction === "select" ? "invisible" : undefined
+                        activeBulkAction === "select" ? "invisible" : undefined
                       }
                     >
                       Select
                     </span>
-                    {bulkPendingAction === "select" && (
+                    {activeBulkAction === "select" && (
                       <span className="absolute inset-0 flex items-center justify-center">
                         <BulkControlSpinner />
                       </span>

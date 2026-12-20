@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import JudgingEntriesTable, {
   formatDate,
   type JudgingTableRow,
@@ -30,6 +37,8 @@ import type {
   SubJudgeSubmissionStatus,
 } from "@/types/judge-dashboard";
 import type { BookStatus } from "@prisma/client";
+
+import RowActionButton from "./RowActionButton";
 
 type JudgeDashboardProps = {
   userName: string;
@@ -291,7 +300,9 @@ export default function JudgeDashboard({
   const [bulkPendingAction, setBulkPendingAction] = useState<
     "reset" | "received" | "reject" | "prize" | null
   >(null);
-  const bulkPending = bulkPendingAction !== null;
+  const [bulkTransitionPending, startBulkTransition] = useTransition();
+  const activeBulkAction = bulkTransitionPending ? bulkPendingAction : null;
+  const bulkPending = activeBulkAction !== null;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkPrizeChoice, setBulkPrizeChoice] = useState("");
   const [actionError, setActionError] = useState("");
@@ -430,9 +441,23 @@ export default function JudgeDashboard({
         return next;
       });
     }
-    if (bulkAction) setBulkPendingAction(bulkAction);
+    if (bulkAction) {
+      setBulkPendingAction(bulkAction);
+      return new Promise<void>((resolve) => {
+        startBulkTransition(async () => {
+          try {
+            await action();
+          } catch (error) {
+            setActionError(
+              error instanceof Error ? error.message : "Something went wrong."
+            );
+          }
+          resolve();
+        });
+      });
+    }
 
-    void action()
+    return action()
       .catch((error: unknown) => {
         setActionError(
           error instanceof Error ? error.message : "Something went wrong."
@@ -446,7 +471,6 @@ export default function JudgeDashboard({
             return next;
           });
         }
-        if (bulkAction) setBulkPendingAction(null);
       });
   }
 
@@ -502,6 +526,12 @@ export default function JudgeDashboard({
 
   function getMainReviewText(book: JudgeDashboardBook) {
     return mainReviewDrafts[book.id] ?? book.mainReview;
+  }
+
+  function openLockedNoticeIfFinalized(event: MouseEvent<HTMLButtonElement>) {
+    if (!finalized) return;
+    event.preventDefault();
+    setActionsLockedKind("button");
   }
 
   function renderExpanded(row: JudgingTableRow) {
@@ -595,50 +625,40 @@ export default function JudgeDashboard({
         {inSelection && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (finalized) {
-                    setActionsLockedKind("button");
-                    return;
-                  }
+              <RowActionButton
+                onClick={openLockedNoticeIfFinalized}
+                action={() => {
                   if (pendingBookIds.has(book.id)) return;
-                  runAction(
+                  return runAction(
                     async () => {
                       await setMainJudgeReceived(book.id, !mainReceived, competitionId);
                     },
                     { bookId: book.id }
                   );
                 }}
-                disabled={pendingBookIds.has(book.id)}
                 aria-pressed={mainReceived}
                 className={receivedButtonClass}
               >
                 {mainReceived ? "Received" : "Mark as received"}
-              </button>
+              </RowActionButton>
               {mainReceived && (
                 <>
                   {(!finalized || rejected) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (finalized) {
-                          setActionsLockedKind("button");
-                          return;
-                        }
+                    <RowActionButton
+                      onClick={openLockedNoticeIfFinalized}
+                      action={() => {
                         if (pendingBookIds.has(book.id)) return;
-                        runAction(
+                        return runAction(
                           async () => {
                             await setMainJudgeRejected(book.id, !rejected, competitionId);
                           },
                           { bookId: book.id }
                         );
                       }}
-                      disabled={pendingBookIds.has(book.id)}
                       className={rejectButtonClass}
                     >
                       {rejected ? "Rejected" : "Reject"}
-                    </button>
+                    </RowActionButton>
                   )}
                   {!rejected && (
                     <select
@@ -976,11 +996,11 @@ export default function JudgeDashboard({
                 type="button"
                 onClick={bulkReset}
                 disabled={bulkPending}
-                aria-busy={bulkPendingAction === "reset"}
+                aria-busy={activeBulkAction === "reset"}
                 className={bulkActionButtonClass}
               >
                 <BulkControlLabel
-                  pending={bulkPendingAction === "reset"}
+                  pending={activeBulkAction === "reset"}
                   label="Reset"
                 />
               </button>
@@ -988,11 +1008,11 @@ export default function JudgeDashboard({
                 type="button"
                 onClick={bulkMarkReceived}
                 disabled={bulkPending}
-                aria-busy={bulkPendingAction === "received"}
+                aria-busy={activeBulkAction === "received"}
                 className={bulkActionButtonClass}
               >
                 <BulkControlLabel
-                  pending={bulkPendingAction === "received"}
+                  pending={activeBulkAction === "received"}
                   label="Mark as received"
                 />
               </button>
@@ -1000,11 +1020,11 @@ export default function JudgeDashboard({
                 type="button"
                 onClick={bulkReject}
                 disabled={bulkPending}
-                aria-busy={bulkPendingAction === "reject"}
+                aria-busy={activeBulkAction === "reject"}
                 className={bulkActionButtonClass}
               >
                 <BulkControlLabel
-                  pending={bulkPendingAction === "reject"}
+                  pending={activeBulkAction === "reject"}
                   label="Reject"
                 />
               </button>
@@ -1042,11 +1062,11 @@ export default function JudgeDashboard({
                   type="button"
                   onClick={bulkPlace}
                   disabled={bulkPending || !bulkPrizeChoice}
-                  aria-busy={bulkPendingAction === "prize"}
+                  aria-busy={activeBulkAction === "prize"}
                   className={bulkActionButtonClass}
                 >
                   <BulkControlLabel
-                    pending={bulkPendingAction === "prize"}
+                    pending={activeBulkAction === "prize"}
                     label="Place"
                   />
                 </button>
