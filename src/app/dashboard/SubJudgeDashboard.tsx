@@ -751,7 +751,7 @@ export default function SubJudgeDashboard({
           <button
             type="button"
             onClick={markAsPosted}
-            disabled={anyPending}
+            aria-busy={activeBulkAction === "posted"}
             aria-pressed={posted}
             className={
               posted
@@ -759,7 +759,10 @@ export default function SubJudgeDashboard({
                 : "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border-2 border-slate-300 text-slate-600 hover:border-[#23100A] hover:text-[#23100A] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             }
           >
-            {posted ? "Posted" : "Mark as posted"}
+            <BulkControlLabel
+              pending={activeBulkAction === "posted"}
+              label={posted ? "Posted" : "Mark as posted"}
+            />
           </button>
         </div>
       )}
