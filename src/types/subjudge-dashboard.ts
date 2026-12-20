@@ -34,7 +34,7 @@ export type SubJudgeDashboardData = {
   judgeName: string;
   judgeEmail: string;
   books: SubJudgeDashboardBook[];
-  /** Max books in a submitted selection (from BOOKS_PER_SELECTION). */
+  /** Max books in a submitted selection (the competition's booksPerSelection). */
   booksPerSelection: number;
   /** True once the shortlist has been submitted to the head judge (a Selection exists). */
   submitted: boolean;

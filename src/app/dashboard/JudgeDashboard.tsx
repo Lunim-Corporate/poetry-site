@@ -319,6 +319,10 @@ export default function JudgeDashboard({
     () => countAwardsByPrizeId(allBooks.map((book) => book.prizeId)),
     [allBooks]
   );
+  /** Current prize of each ticked book; a book's own slot is freed when it is re-placed. */
+  const bulkSelectedPrizeIds = selectedIds.map(
+    (id) => allBooks.find((book) => book.id === id)?.prizeId ?? null
+  );
   const placementsAdded = countFinalisePlacements(
     allBooks.map((book) => book.prizeId),
     prizes
@@ -748,7 +752,10 @@ export default function JudgeDashboard({
               />
             </div>
           )}
-          {inSelection && book.subReview.trim() ? filterJudgeNotes : null}
+          {(inSelection || book.status === "SUB_REJECTED") &&
+          book.subReview.trim()
+            ? filterJudgeNotes
+            : null}
           {entryMeta}
         </div>
       </div>
@@ -949,7 +956,7 @@ export default function JudgeDashboard({
               prizes,
               awardedByPrizeId
             );
-            const full = isPrizeAtCapacity(prize, prizes, awardedByPrizeId);
+            const full = awarded >= cap;
             const partial = awarded > 0 && !full;
             const selected = placementFilter.includes(prize.id);
             const buttonClassName = (() => {
@@ -1041,11 +1048,14 @@ export default function JudgeDashboard({
                 >
                   <option value="">Select placement...</option>
                   {prizes.map((prize) => {
-                    const usedUp = isPrizeAtCapacity(
-                      prize,
-                      prizes,
-                      awardedByPrizeId
-                    );
+                    const usedUp =
+                      bulkSelectedPrizeIds.length > 0
+                        ? bulkSelectedPrizeIds.every((ignorePrizeId) =>
+                            isPrizeAtCapacity(prize, prizes, awardedByPrizeId, {
+                              ignorePrizeId,
+                            })
+                          )
+                        : isPrizeAtCapacity(prize, prizes, awardedByPrizeId);
                     return (
                       <option
                         key={prize.id}

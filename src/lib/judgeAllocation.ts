@@ -4,16 +4,16 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
 
-import {
-  getJudgeAssignmentConfig,
-  selectJudgeForSubmission,
-} from "./judgeAssignment";
+import { selectJudgeForSubmission } from "./judgeAssignment";
 
 export async function getNextJudge(
   tx: Prisma.TransactionClient,
   competitionId: string
 ) {
-  const config = getJudgeAssignmentConfig();
+  const config = await tx.competition.findUniqueOrThrow({
+    where: { id: competitionId },
+    select: { booksPerRound: true, maxBooksPerBucket: true },
+  });
 
   // Retrieve filter judges that are in the assignment rotation.
   const filterJudges = await tx.judgeProfile.findMany({

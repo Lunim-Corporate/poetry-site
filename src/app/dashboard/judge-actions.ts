@@ -207,7 +207,7 @@ async function getMainJudgeJudgement(bookId: string, mainJudgeUserId: string) {
     select: {
       id: true,
       prizeId: true,
-      mainReview: true,
+      review: true,
     },
   });
 }
@@ -390,15 +390,6 @@ export async function setMainJudgePrize(
           prizeId,
           accepted: true,
         },
-      }),
-      // Clear prize if it was previously written onto the filter-judge judgement.
-      prisma.judgement.updateMany({
-        where: {
-          bookId,
-          judgeId: { not: mainJudgeUserId },
-          prizeId: { not: null },
-        },
-        data: { prizeId: null },
       }),
       prisma.book.update({
         where: { id: bookId },
@@ -597,14 +588,6 @@ export async function bulkMainJudgePrize(
             accepted: true,
           },
         }),
-        prisma.judgement.updateMany({
-          where: {
-            bookId,
-            judgeId: { not: mainJudgeUserId },
-            prizeId: { not: null },
-          },
-          data: { prizeId: null },
-        }),
       ]);
 
       if (existing?.prizeId) {
@@ -678,10 +661,10 @@ export async function saveMainJudgeReview(
     create: {
       bookId,
       judgeId: mainJudgeUserId,
-      mainReview: trimmed || null,
+      review: trimmed || null,
     },
     update: {
-      mainReview: trimmed || null,
+      review: trimmed || null,
     },
   });
 

@@ -9,7 +9,6 @@ import JudgingEntriesTable, {
 import {
   countAwardsByPrizeId,
   expandPlacementFilterPrizeIds,
-  isPrizeAtCapacity,
   prizeDisplayCounts,
 } from "@/lib/prizeCapacity";
 import type { AdminDashboardViews } from "@/types/admin-dashboard";
@@ -446,7 +445,8 @@ export default function AdminDashboard({
                 />
               </div>
             )}
-          {inSelection && book.subReview.trim() !== ""
+          {(inSelection || book.status === "SUB_REJECTED") &&
+          book.subReview.trim() !== ""
             ? filterJudgeNotes
             : null}
           {entryMeta}
@@ -654,7 +654,7 @@ export default function AdminDashboard({
               prizes,
               awardedByPrizeId
             );
-            const full = isPrizeAtCapacity(prize, prizes, awardedByPrizeId);
+            const full = awarded >= cap;
             const partial = awarded > 0 && !full;
             const selected = placementFilter.includes(prize.id);
             const buttonClassName = (() => {

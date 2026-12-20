@@ -17,46 +17,6 @@ export type JudgeAssignmentResult = {
   assignedBookCount: number | null;
 };
 
-function parsePositiveInteger(
-  value: string | undefined,
-  variableName: string
-): number {
-  const parsed = Number(value);
-
-  if (
-    !value ||
-    !Number.isSafeInteger(parsed) ||
-    parsed <= 0
-  ) {
-    throw new Error(
-      `${variableName} must be a positive integer.`
-    );
-  }
-
-  return parsed;
-}
-
-export function getJudgeAssignmentConfig(): JudgeAssignmentConfig {
-  return {
-    booksPerRound: parsePositiveInteger(
-      process.env.BOOKS_PER_ROUND,
-      "BOOKS_PER_ROUND"
-    ),
-    maxBooksPerBucket: parsePositiveInteger(
-      process.env.MAX_BOOKS_PER_BUCKET,
-      "MAX_BOOKS_PER_BUCKET"
-    ),
-  };
-}
-
-/** How many books a filter judge must select before submitting. */
-export function getBooksPerSelection(): number {
-  return parsePositiveInteger(
-    process.env.BOOKS_PER_SELECTION,
-    "BOOKS_PER_SELECTION"
-  );
-}
-
 export function selectJudgeForSubmission(
   filterJudges: FilterJudgeAllocation[],
   headJudgeId: string,

@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 
 import { auth } from "@/auth";
-import { getBooksPerSelection } from "@/lib/judgeAssignment";
 import {
   buildSelectionReference,
+  getBooksPerSelection,
   getCompetitionOrThrow,
 } from "@/lib/judgingCompetition";
 import { prisma } from "@/lib/prisma";
@@ -159,10 +159,10 @@ export async function saveSubJudgeReview(
     create: {
       bookId,
       judgeId: userId,
-      subReview: trimmed || null,
+      review: trimmed || null,
     },
     update: {
-      subReview: trimmed || null,
+      review: trimmed || null,
     },
   });
 
@@ -305,7 +305,7 @@ export async function bulkSubJudgeReject(
         create: {
           bookId,
           judgeId: userId,
-          subReview: existing?.subReview ?? null,
+          review: existing?.review ?? null,
           judgedAt: new Date(),
           accepted: false,
         },
@@ -328,7 +328,7 @@ export async function bulkSubJudgeSelect(
   const { userId, judgeProfileId, competitionId } = await requireSubJudge(options);
   if (await hasSubmittedSelection(judgeProfileId, competitionId)) return;
   const uniqueIds = [...new Set(bookIds)];
-  const capacity = getBooksPerSelection();
+  const capacity = await getBooksPerSelection(competitionId);
 
   for (const bookId of uniqueIds) {
     const book = await findAssignedBook(bookId, judgeProfileId, competitionId);
@@ -361,7 +361,7 @@ export async function bulkSubJudgeSelect(
         create: {
           bookId,
           judgeId: userId,
-          subReview: existing?.subReview ?? null,
+          review: existing?.review ?? null,
           judgedAt: null,
           accepted: true,
         },
@@ -408,7 +408,7 @@ export async function setSubJudgePassed(
         create: {
           bookId,
           judgeId: userId,
-          subReview: existing?.subReview ?? null,
+          review: existing?.review ?? null,
           judgedAt: new Date(),
           accepted: false,
         },
@@ -431,7 +431,7 @@ export async function setSubJudgePassed(
         create: {
           bookId,
           judgeId: userId,
-          subReview: existing?.subReview ?? null,
+          review: existing?.review ?? null,
           judgedAt: null,
           accepted: false,
         },
@@ -474,7 +474,7 @@ export async function setSubJudgeSelected(
       },
     });
 
-    if (selectedCount >= getBooksPerSelection()) {
+    if (selectedCount >= (await getBooksPerSelection(competitionId))) {
       throw new Error("Your shortlist is full — remove one to add another.");
     }
 
@@ -490,7 +490,7 @@ export async function setSubJudgeSelected(
         create: {
           bookId,
           judgeId: userId,
-          subReview: existing?.subReview ?? null,
+          review: existing?.review ?? null,
           judgedAt: null,
           accepted: true,
         },
@@ -513,7 +513,7 @@ export async function setSubJudgeSelected(
         create: {
           bookId,
           judgeId: userId,
-          subReview: existing?.subReview ?? null,
+          review: existing?.review ?? null,
           judgedAt: null,
           accepted: false,
         },
@@ -541,7 +541,7 @@ export async function submitJudgeSelection(options: SubJudgeActorOptions) {
       judgements: {
         where: { judgeId: userId },
         select: {
-          subReview: true,
+          review: true,
           judgedAt: true,
         },
         take: 1,
@@ -550,7 +550,7 @@ export async function submitJudgeSelection(options: SubJudgeActorOptions) {
   });
 
   const shortlistTarget = Math.min(
-    getBooksPerSelection(),
+    await getBooksPerSelection(competitionId),
     assignedBooks.length
   );
   if (shortlistTarget === 0) {
@@ -598,7 +598,7 @@ export async function submitJudgeSelection(options: SubJudgeActorOptions) {
         assignedBooks.map((book) => {
           const isSelected = selectedIdSet.has(book.id);
           const existing = book.judgements[0];
-          const existingSubReview = existing?.subReview ?? null;
+          const existingReview = existing?.review ?? null;
           const alreadyJudged = Boolean(existing?.judgedAt);
 
           return tx.judgement.upsert({
@@ -608,7 +608,7 @@ export async function submitJudgeSelection(options: SubJudgeActorOptions) {
             create: {
               bookId: book.id,
               judgeId: userId,
-              subReview: existingSubReview,
+              review: existingReview,
               accepted: isSelected,
               judgedAt,
             },

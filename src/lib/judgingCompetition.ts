@@ -66,6 +66,18 @@ export function buildSelectionReference(
   );
 }
 
+/** How many books a filter judge must select before submitting, for this competition. */
+export async function getBooksPerSelection(competitionId: string): Promise<number> {
+  const competition = await prisma.competition.findUnique({
+    where: { id: competitionId },
+    select: { booksPerSelection: true },
+  });
+  if (!competition) {
+    throw new Error("Competition not found.");
+  }
+  return competition.booksPerSelection;
+}
+
 export async function getCompetitionOrThrow(competitionId: string) {
   const competition = await prisma.competition.findUnique({
     where: { id: competitionId },

@@ -83,8 +83,7 @@ export async function getJudgeDashboardData(
         judgements: {
           select: {
             judgeId: true,
-            subReview: true,
-            mainReview: true,
+            review: true,
             prizeId: true,
             accepted: true,
           },
@@ -166,8 +165,8 @@ export async function getJudgeDashboardData(
         status: book.status,
         filterJudgeId: assignedJudge?.id ?? null,
         filterJudgeName: assignedJudge?.user.name ?? null,
-        subReview: filterJudgement?.subReview?.trim() ?? "",
-        mainReview: mainJudgement?.mainReview?.trim() ?? "",
+        subReview: filterJudgement?.review?.trim() ?? "",
+        mainReview: mainJudgement?.review?.trim() ?? "",
         booksFromApplicant: siblingIds.length,
         bookIndexFromApplicant: Math.max(bookIndexFromApplicant, 1),
         inSelection,

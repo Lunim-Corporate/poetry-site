@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { getBooksPerSelection } from "@/lib/judgeAssignment";
+import { getBooksPerSelection } from "@/lib/judgingCompetition";
 import { formatJudgeShippingAddress } from "@/lib/judgeShipping";
 import type { SubJudgeDashboardData } from "@/types/subjudge-dashboard";
 
@@ -58,7 +58,7 @@ export async function getSubJudgeDashboardData(
         judgements: {
           where: { judgeId: userId },
           select: {
-            subReview: true,
+            review: true,
           },
           take: 1,
         },
@@ -112,7 +112,7 @@ export async function getSubJudgeDashboardData(
       booksFromApplicant: siblingIds.length,
       bookIndexFromApplicant: Math.max(bookIndexFromApplicant, 1),
       status: book.status,
-      subReview: judgement?.subReview?.trim() ?? "",
+      subReview: judgement?.review?.trim() ?? "",
       received,
       passed,
       shortlisted,
@@ -133,7 +133,7 @@ export async function getSubJudgeDashboardData(
     judgeName: user.name,
     judgeEmail: user.email,
     books,
-    booksPerSelection: getBooksPerSelection(),
+    booksPerSelection: await getBooksPerSelection(competitionId),
     submitted,
     headJudgeShipping,
     shortlistParcelReference: selection?.reference ?? null,

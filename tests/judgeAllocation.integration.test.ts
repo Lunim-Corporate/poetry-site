@@ -12,9 +12,6 @@ test("database-backed judge allocation", async (t) => {
   assert.equal(databaseUrl.hostname, "localhost");
   assert.equal(databaseUrl.pathname, "/poetry_site");
 
-  assert.equal(process.env.BOOKS_PER_ROUND, "10");
-  assert.equal(process.env.MAX_BOOKS_PER_BUCKET, "100");
-
   const { prisma } = await import("../src/lib/prisma");
 
   const { assignJudgeToSubmission } = await import(
@@ -89,6 +86,8 @@ test("database-backed judge allocation", async (t) => {
         name: `Judge Allocation Test ${runId}`,
         startDate: new Date("2027-01-01"),
         endDate: new Date("2027-12-31"),
+        booksPerRound: 10,
+        maxBooksPerBucket: 100,
       },
     });
 
