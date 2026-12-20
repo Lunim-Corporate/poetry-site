@@ -22,12 +22,22 @@ const TOASTS: Record<string, { message: string; tone: ToastTone }> = {
     message: "Sorry, something went wrong with this confirmation link.",
     tone: "error",
   },
+  "password-reset-signed-in": {
+    message: "Password reset. You're signed in.",
+    tone: "success",
+  },
+  "password-reset": {
+    message: "Password reset. Please log in with your new password.",
+    tone: "success",
+  },
 };
 
 /** Success toasts are one-shot per browser session; others may repeat. */
 const ONCE_PER_SESSION = new Set([
   "account-confirmed",
   "account-confirmed-dashboard",
+  "password-reset-signed-in",
+  "password-reset",
 ]);
 
 const VISIBLE_MS = 8000;

@@ -231,6 +231,93 @@ export async function sendAccountConfirmationEmail(input: {
   });
 }
 
+/** Password reset link — same layout as the signup confirmation email. */
+export async function sendPasswordResetEmail(input: {
+  to: string;
+  name: string;
+  resetUrl: string;
+}): Promise<void> {
+  const fromEmail = process.env.EMAIL_FROM!;
+  const brand = "Maya Poetry Book Awards";
+  const friendlyName = escapeHtml(input.name.trim() || "there");
+  const resetUrl = escapeHtml(input.resetUrl);
+  const year = new Date().getFullYear();
+
+  await sendEmail({
+    from: fromEmail,
+    to: input.to,
+    subject: `[${brand}] Reset your password`,
+    html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reset Your Password</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Georgia, 'Times New Roman', serif; background-color: #f4f4f4;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <tr>
+            <td style="background-color: #1e3a5f; padding: 24px 40px;">
+              <p style="margin: 0; color: #ffffff; font-size: 20px; font-weight: bold; letter-spacing: 0.02em;">
+                ${escapeHtml(brand)}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 40px; font-family: Arial, sans-serif;">
+              <p style="margin: 0 0 20px 0; color: #333333; font-size: 16px; line-height: 1.5;">
+                Hi ${friendlyName},
+              </p>
+              <p style="margin: 0 0 20px 0; color: #333333; font-size: 16px; line-height: 1.5;">
+                We received a request to reset the password for your ${escapeHtml(brand)} account. Click the button below to choose a new one. This link expires in 2 hours and can only be used once.
+              </p>
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin: 30px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="${resetUrl}" style="display: inline-block; padding: 15px 40px; background-color: #1e3a5f; color: #ffffff; text-decoration: none; border-radius: 4px; font-size: 16px; font-weight: bold;">
+                      Reset My Password
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin: 20px 0 0 0; color: #666666; font-size: 14px; line-height: 1.5;">
+                Or copy and paste this URL into your browser:
+              </p>
+              <p style="margin: 10px 0 20px 0; color: #1e3a5f; font-size: 14px; word-break: break-all;">
+                ${resetUrl}
+              </p>
+              <p style="margin: 20px 0 0 0; color: #666666; font-size: 14px; line-height: 1.5;">
+                If you didn't ask to reset your password, you can ignore this email — your password won't change.
+              </p>
+              <p style="margin: 30px 0 0 0; color: #333333; font-size: 16px; line-height: 1.5;">
+                Best wishes,
+              </p>
+              <p style="margin: 0; color: #333333; font-size: 16px; line-height: 1.5;">
+                <strong>Team Maya</strong>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color: #f8f8f8; padding: 20px 40px; text-align: center; border-top: 1px solid #e0e0e0;">
+              <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.5; font-family: Arial, sans-serif;">
+                © ${year} ${escapeHtml(brand)}. All rights reserved.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `.trim(),
+  });
+}
+
 export async function sendEntrantConfirmation(entry: EmailEntry): Promise<void> {
   const fromEmail = process.env.EMAIL_FROM!;
   const bookWord = entry.quantity === 1 ? "book" : "books";

@@ -10,7 +10,7 @@ const VALID_PATHS = [
   /^\/enter(\/success)?\/?$/,
   /^\/dashboard\/?$/,
   /^\/admin\/?$/,
-  /^\/account(\/confirm(\/continue)?)?\/?$/,
+  /^\/account(\/confirm(\/continue)?|\/check-email|\/reset-password)?\/?$/,
   // Legacy confirm path (kept for older emails); prefer /account/confirm
   /^\/confirm-email\/?$/,
   /^\/judge\/?$/,

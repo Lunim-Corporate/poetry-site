@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 
 type Tab = "login" | "signup";
 
+/** Read by /account/check-email; gates that page to a just-submitted reset request. */
+export const PASSWORD_RESET_SENT_KEY = "password_reset_sent";
+
 type RegisterResponse = {
   success: boolean;
   message: string;
@@ -30,6 +33,7 @@ export default function AccountAuthPanel() {
   const [success, setSuccess] = useState("");
   const [pendingConfirmation, setPendingConfirmation] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const router = useRouter();
 
   function switchTab(next: Tab) {
@@ -37,8 +41,55 @@ export default function AccountAuthPanel() {
     setError("");
     setSuccess("");
     setPendingConfirmation(false);
+    setShowForgotPassword(false);
     setPassword("");
     setName("");
+  }
+
+  function openForgotPassword(open: boolean) {
+    setShowForgotPassword(open);
+    setError("");
+    setSuccess("");
+    setPassword("");
+  }
+
+  async function handleForgotPassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+
+    const resetEmail = email.trim().toLowerCase();
+    if (!resetEmail) {
+      setError("Please enter your email address.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resetEmail }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.message || "Unable to send a password reset email.");
+        setSubmitting(false);
+        return;
+      }
+
+      try {
+        sessionStorage.setItem(PASSWORD_RESET_SENT_KEY, resetEmail);
+      } catch {
+        // sessionStorage unavailable: the check-email page falls back to /account.
+      }
+      router.push("/account/check-email");
+    } catch (error) {
+      console.error("Password reset request error:", error);
+      setError("Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
   }
 
 
@@ -125,6 +176,7 @@ export default function AccountAuthPanel() {
   return (
     <div className="bg-white border-2 border-dashed border-slate-400/60 rounded-lg p-5 md:p-8 shadow-sm">
       {/* Login / Signup tabs */}
+      {!showForgotPassword && (
       <div
         className="flex rounded-lg border border-slate-200 p-1 mb-6 bg-slate-50"
         role="tablist"
@@ -158,15 +210,23 @@ export default function AccountAuthPanel() {
           Sign up
         </button>
       </div>
+      )}
 
       {/* Heading */}
       <h1 className="text-xl font-semibold text-slate-900 mb-1">
-        {tab === "login"
-          ? "Log in to your account"
-          : "Create your account"}
+        {showForgotPassword
+          ? "Reset your password"
+          : tab === "login"
+            ? "Log in to your account"
+            : "Create your account"}
       </h1>
 
-      {tab === "signup" && pendingConfirmation ? (
+      {showForgotPassword ? (
+        <p className="text-base text-slate-600 mb-5">
+          Enter your email address and we&apos;ll send instructions on how to
+          reset your password.
+        </p>
+      ) : tab === "signup" && pendingConfirmation ? (
         <p className="text-base text-slate-600 mb-5">
           You have been sent an email to confirm your email address. Please
           follow the instructions in that message.
@@ -199,7 +259,48 @@ export default function AccountAuthPanel() {
         </div>
       )}
 
-      {!(tab === "signup" && pendingConfirmation) && (
+      {showForgotPassword && (
+        <form onSubmit={handleForgotPassword} className="space-y-4" noValidate>
+          <div>
+            <label
+              htmlFor="reset-email"
+              className="block text-base font-medium text-slate-600 mb-1"
+            >
+              Email <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="reset-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className={inputClassName}
+              placeholder="you@example.com"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className={primaryButtonClassName}
+          >
+            {submitting ? "Sending…" : "Send reset link"}
+          </button>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => openForgotPassword(false)}
+              className="text-sm font-semibold text-[#23100A] underline"
+            >
+              Back to log in
+            </button>
+          </div>
+        </form>
+      )}
+
+      {!showForgotPassword && !(tab === "signup" && pendingConfirmation) && (
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {/* Full name — signup only */}
         {tab === "signup" && (
@@ -300,16 +401,20 @@ export default function AccountAuthPanel() {
       )}
 
       {/* Forgot password */}
-      {tab === "login" && (
+      {tab === "login" && !showForgotPassword && (
         <div className="mt-4 text-center">
-          <p className="text-sm text-slate-600">
-            FORGOT PASSWORD LINK TODO.
-          </p>
+          <button
+            type="button"
+            onClick={() => openForgotPassword(true)}
+            className="text-sm font-semibold text-[#23100A] underline"
+          >
+            Forgot your password?
+          </button>
         </div>
       )}
 
       {/* Switch between login and signup */}
-      {!(tab === "signup" && pendingConfirmation) && (
+      {!showForgotPassword && !(tab === "signup" && pendingConfirmation) && (
       <div className="mt-6 text-center text-sm text-slate-600">
         {tab === "login" ? (
           <p>
