@@ -10,7 +10,7 @@ export type JudgingCompetitionOption = {
 
 export type JudgingCompetitionContext = {
   competition: { id: string; name: string; startDate: Date };
-  /** All competitions, newest first (the dashboard dropdown shows when there is more than one). */
+  /** All competitions, by start date (the dashboard dropdown shows when there is more than one). */
   competitions: JudgingCompetitionOption[];
 };
 
@@ -28,7 +28,7 @@ export async function resolveJudgingCompetition(
     }),
     prisma.competition.findMany({
       select: { id: true, name: true, startDate: true },
-      orderBy: { startDate: "desc" },
+      orderBy: { startDate: "asc" },
     }),
   ]);
 
@@ -38,9 +38,10 @@ export async function resolveJudgingCompetition(
     (competition) => competition.id === user?.judgingCompetitionId
   );
   const current = saved ? null : await getCurrentCompetition();
+  const now = new Date();
   const fallback =
-    competitions.find((competition) => competition.startDate <= new Date()) ??
-    competitions[competitions.length - 1];
+    [...competitions].reverse().find((competition) => competition.startDate <= now) ??
+    competitions[0];
 
   const chosen =
     saved ??
