@@ -164,6 +164,22 @@ async function main() {
     },
   });
 
+  // Empty follow-up competition so judges get the "Competition being judged" dropdown.
+  const nextCompetition = await prisma.competition.upsert({
+    where: { id: "00000000-0000-4000-8000-000000000002" },
+    update: {
+      name: "Poetic Poems 2028",
+      startDate: new Date("2028-01-01"),
+      endDate: new Date("2028-06-27"),
+    },
+    create: {
+      id: "00000000-0000-4000-8000-000000000002",
+      name: "Poetic Poems 2028",
+      startDate: new Date("2028-01-01"),
+      endDate: new Date("2028-06-27"),
+    },
+  });
+
   // Entry fee windows. Multi-book = single × (35/40), matching Standard £40 / £35.
   // Final to_date uses 30 Jun — June has no 31st.
   const MULTI_BOOK_RATIO = 35 / 40;
@@ -688,6 +704,9 @@ async function main() {
   console.log(`  window: ${competition.startDate.toISOString().slice(0, 10)} → ${competition.endDate.toISOString().slice(0, 10)}`);
   console.log(
     `  checkouts: ${competitionSubmissions.length} paid checkouts linked to submissions`
+  );
+  console.log(
+    `  next competition: ${nextCompetition.name} (${nextCompetition.startDate.toISOString().slice(0, 10)} → ${nextCompetition.endDate.toISOString().slice(0, 10)}, no entries)`
   );
   console.log("  users (password: password123):");
   console.log(`    ${admin.email} (${admin.role})`);
