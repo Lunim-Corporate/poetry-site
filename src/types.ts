@@ -193,6 +193,8 @@ export interface NavigationMenuSliceData extends PrismicSlice {
     brand_logo?: ImageField;
     nav_links?: Array<{
       label: string;
+      /** Shown in the desktop nav between 768px and 1059px wide. */
+      short_label?: string | null;
       url: string;
     }>;
     past_winners_years?: Array<{

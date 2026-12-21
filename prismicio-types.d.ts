@@ -1843,6 +1843,16 @@ export interface NavigationMenuSliceDefaultPrimaryNavLinksItem {
   label: prismic.KeyTextField;
 
   /**
+   * Short label field in *NavigationMenu → Default → Primary → Navigation Links*
+   *
+   * - **Field Type**: Text
+   * - **Placeholder**: *None*
+   * - **API ID Path**: navigation_menu.default.primary.nav_links[].short_label
+   * - **Documentation**: https://prismic.io/docs/fields/text
+   */
+  short_label: prismic.KeyTextField;
+
+  /**
    * URL field in *NavigationMenu → Default → Primary → Navigation Links*
    *
    * - **Field Type**: Text

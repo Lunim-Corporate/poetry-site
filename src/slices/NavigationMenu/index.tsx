@@ -19,6 +19,20 @@ type PastWinnersNavYear = {
   label: string;
 };
 
+/** Desktop nav label: the short form between 768px and 1059px, the full form from 1060px. */
+function DesktopNavLabel({ full, short }: { full: string; short?: string | null }) {
+  const shortLabel = short?.trim();
+  if (!shortLabel || shortLabel === full) return <>{full}</>;
+  return (
+    <>
+      <span className="min-[1060px]:hidden">{shortLabel}</span>
+      <span className="hidden min-[1060px]:inline">{full}</span>
+    </>
+  );
+}
+
+const desktopLinkPadding = "px-2 min-[786px]:px-3 min-[912px]:px-4 min-[956px]:px-6 min-[1060px]:px-4";
+
 type NavigationMenuProps = SliceComponentProps<NavigationMenuSliceData> & {
   showAccount?: boolean;
   /** Signed-in users go to the dashboard; others to the account page. */
@@ -204,7 +218,7 @@ export default function NavigationMenu({
           </Link>
 
           {/* Mobile menu button + Contact Us */}
-          <div className="max-[1059px]:flex hidden items-center gap-4 ml-auto">
+          <div className="flex md:hidden items-center gap-4 ml-auto">
             <Link
               href="/#contact-form"
               onClick={handleHomeHashClick("#contact-form")}
@@ -225,19 +239,19 @@ export default function NavigationMenu({
           </div>
 
           {/* Desktop nav */}
-          <nav className="hidden min-[1060px]:flex items-center gap-1">
+          <nav className="hidden md:flex items-center min-[1060px]:gap-1 whitespace-nowrap">
             {navLinks.map((link, index) => (
               <Link
                 key={index}
                 href={link.url}
                 onClick={link.url === "/enter" ? handleEnterBookNavClick : undefined}
-                className={`px-4 py-2 text-base font-medium transition-colors ${
+                className={`${desktopLinkPadding} py-2 text-base font-medium transition-colors ${
                   isActive(link.url)
                     ? "text-[#FFE169]"
                     : "text-white hover:underline hover:underline-offset-4 hover:decoration-white"
                 }`}
               >
-                {link.label}
+                <DesktopNavLabel full={link.label} short={link.short_label} />
               </Link>
             ))}
 
@@ -246,7 +260,7 @@ export default function NavigationMenu({
               <div className="flex items-center">
                 <Link
                   href="/past-winners"
-                  className={`px-4 py-2 text-base font-medium transition-colors ${
+                  className={`${desktopLinkPadding} py-2 text-base font-medium transition-colors ${
                     isPastWinnersActive()
                       ? "text-[#FFE169]"
                       : "text-white hover:underline hover:underline-offset-4 hover:decoration-white"
@@ -256,7 +270,7 @@ export default function NavigationMenu({
                 </Link>
                 <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
-                  className={`px-2 py-2 transition-colors border-l border-white/20 ${
+                  className={`px-1.5 min-[1060px]:px-2 py-2 transition-colors border-l border-white/20 ${
                     isPastWinnersActive() ? "text-[#FFE169]" : "text-white"
                   }`}
                 >
@@ -285,39 +299,39 @@ export default function NavigationMenu({
 
             <Link
               href="/enter?step=1"
-              className={`px-4 py-2 text-base font-medium transition-colors ${
+              className={`${desktopLinkPadding} py-2 text-base font-medium transition-colors ${
                 isRulesStage
                   ? "text-[#FFE169]"
                   : "text-white hover:underline hover:underline-offset-4 hover:decoration-white"
               }`}
               onClick={handleRulesNavClick}
             >
-              The Rules
+              <DesktopNavLabel full="The Rules" short="Rules" />
             </Link>
             <Link
               href="/#faq"
               onClick={handleHomeHashClick("#faq")}
-              className="px-4 py-2 text-base font-medium text-white hover:underline hover:underline-offset-4 hover:decoration-white transition-colors"
+              className={`${desktopLinkPadding} py-2 text-base font-medium text-white hover:underline hover:underline-offset-4 hover:decoration-white transition-colors`}
             >
               FAQ
             </Link>
             <Link
               href="/#contact-form"
               onClick={handleHomeHashClick("#contact-form")}
-              className="px-4 py-2 text-base font-medium text-white hover:underline hover:underline-offset-4 hover:decoration-white transition-colors"
+              className={`${desktopLinkPadding} py-2 text-base font-medium text-white hover:underline hover:underline-offset-4 hover:decoration-white transition-colors`}
             >
-              Contact Us
+              <DesktopNavLabel full="Contact Us" short="Contact" />
             </Link>
             {showAccount && (
               <Link
                 href={accountHref}
-                className={`ml-1 px-3.5 py-1.5 text-base font-medium rounded-full border transition-colors ${
+                className={`ml-1 px-3 min-[1060px]:px-3.5 py-1.5 text-base font-medium rounded-full border transition-colors ${
                   isActive(accountHref) || isActive("/account") || isActive("/dashboard")
                     ? "text-[#FFE169] border-[#FFE169]/70"
                     : "text-white border-white/35 hover:border-white/70 hover:bg-white/10"
                 }`}
               >
-                My Account
+                <DesktopNavLabel full="My Account" short="Account" />
               </Link>
             )}
           </nav>

@@ -43,6 +43,13 @@
                   "placeholder": "Link text"
                 }
               },
+              "short_label": {
+                "type": "Text",
+                "config": {
+                  "label": "Short label",
+                  "placeholder": ""
+                }
+              },
               "url": {
                 "type": "Text",
                 "config": {
