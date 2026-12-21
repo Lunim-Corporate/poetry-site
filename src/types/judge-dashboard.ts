@@ -1,4 +1,6 @@
-import type { BookStatus, SelectionStatus } from "@prisma/client";
+import type { BookStatus, PrizeType, SelectionStatus } from "@prisma/client";
+
+import type { HeadJudgeStage } from "@/lib/headJudgeStage";
 
 export type SubJudgeSubmissionStatus = "pending" | "selected" | "posted";
 
@@ -15,6 +17,7 @@ export type JudgeDashboardPrize = {
   displayOrder: number;
   /** Child awards consume a slot of this parent (e.g. Shortlist → Longlist). */
   parentPrizeId: string | null;
+  prizeType: PrizeType;
 };
 
 export type JudgeDashboardBook = {
@@ -53,6 +56,8 @@ export type JudgeDashboardData = {
   subJudges: JudgeSubJudgeSubmission[];
   books: JudgeDashboardBook[];
   prizes: JudgeDashboardPrize[];
-  /** True when the main judge has a Selection for this competition (placements finalised). */
+  /** Head judge submission stage, from their Selection status for this competition. */
+  stage: HeadJudgeStage;
+  /** True once the final stage has been submitted (Selection status SELECTED). */
   finalized: boolean;
 };

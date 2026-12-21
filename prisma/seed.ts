@@ -249,33 +249,39 @@ async function main() {
       name: "First Prize",
       quantity: 1,
       displayOrder: 1,
+      prizeType: "WINNER",
     },
     {
       name: "Second Prize",
       quantity: 1,
       displayOrder: 2,
+      prizeType: "WINNER",
     },
     {
       name: "Third Prize",
       quantity: 1,
       displayOrder: 3,
+      prizeType: "WINNER",
     },
     {
       name: "Runner-Up",
       quantity: 5,
       displayOrder: 4,
+      prizeType: "WINNER",
     },
     {
       name: "Shortlist",
       quantity: 10,
       displayOrder: 5,
+      prizeType: "SHORTLIST",
     },
     {
       name: "Longlist",
       quantity: 25,
       displayOrder: 6,
+      prizeType: "LONGLIST",
     },
-  ];
+  ] as const;
 
   // Rename legacy "Runner Up" → "Runner-Up" when only the old name exists.
   const legacyRunnerUp = await prisma.prize.findUnique({
@@ -299,6 +305,7 @@ async function main() {
       update: {
         quantity: prize.quantity,
         displayOrder: prize.displayOrder,
+        prizeType: prize.prizeType,
       },
       create: prize,
     });

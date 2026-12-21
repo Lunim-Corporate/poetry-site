@@ -1,7 +1,8 @@
 /**
  * Nested prize capacity via parentPrizeId, any depth.
  * Example: First/Second/Third/Runner-Up ⊂ Shortlist ⊂ Longlist.
- * An award consumes a slot on its prize and every ancestor.
+ * A prize's assigned count is its own awards plus every descendant's awards,
+ * e.g. a First Prize book also counts toward Shortlist and Longlist.
  */
 
 export type PrizeCapacityRef = {
@@ -76,34 +77,15 @@ export function prizeSubtreeIds(
   return ids;
 }
 
-/** Awards on this prize plus all descendants. */
+/** Assigned count for a prize: its own awards plus all descendants' awards. */
 export function nestAwardedCount(
-  parent: PrizeCapacityRef,
-  prizes: PrizeCapacityRef[],
-  awarded: Map<string, number>
-): number {
-  return (
-    (awarded.get(parent.id) ?? 0) +
-    descendantAwardedCount(parent.id, prizes, awarded)
-  );
-}
-
-/**
- * Max exact awards still allowed for this prize given current assignments.
- * Parent prizes shrink as any descendant is awarded; leaves use their own quantity.
- */
-export function exactPrizeCap(
   prize: PrizeCapacityRef,
   prizes: PrizeCapacityRef[],
   awarded: Map<string, number>
 ): number {
-  const children = childPrizes(prizes, prize.id);
-  if (children.length === 0) {
-    return prize.quantity;
-  }
-  return Math.max(
-    0,
-    prize.quantity - descendantAwardedCount(prize.id, prizes, awarded)
+  return (
+    (awarded.get(prize.id) ?? 0) +
+    descendantAwardedCount(prize.id, prizes, awarded)
   );
 }
 
@@ -120,8 +102,11 @@ function withIgnoredAward(
 }
 
 /**
- * Whether another exact award of `prize` is blocked.
- * Pass `ignorePrizeId` when the book already holds a prize (free that slot first).
+ * A prize is blocked when its assigned count (own + descendants) has reached
+ * its quantity, or when any ancestor's has. Pass `ignorePrizeId` when the book
+ * already holds a prize: its slot is freed first, so inside a full Longlist a
+ * Longlist book can still move up to the Shortlist and a Shortlist book can
+ * move back down to the Longlist.
  */
 export function isPrizeAtCapacity(
   prize: PrizeCapacityRef,
@@ -130,8 +115,7 @@ export function isPrizeAtCapacity(
   opts?: { ignorePrizeId?: string | null }
 ): boolean {
   const adjusted = withIgnoredAward(awarded, opts?.ignorePrizeId);
-  const exactAwarded = adjusted.get(prize.id) ?? 0;
-  if (exactAwarded >= exactPrizeCap(prize, prizes, adjusted)) {
+  if (nestAwardedCount(prize, prizes, adjusted) >= prize.quantity) {
     return true;
   }
 
@@ -149,69 +133,37 @@ export function isPrizeAtCapacity(
 }
 
 /**
- * Finalise denominator: root prize quantities (e.g. Longlist when
- * prizes ⊂ Shortlist ⊂ Longlist). Child quantities are covered by the root.
+ * Finalise button progress for one prize type: `total` is the summed
+ * quantity of prizes of that type; `count` sums each such prize's assigned
+ * count (own + descendants), capped at its quantity, so it reaches `total`
+ * only when every prize of that type is full.
  */
-export function totalPlacementSlots(prizes: PrizeCapacityRef[]): number {
-  return prizes
-    .filter((prize) => prize.parentPrizeId == null)
-    .reduce((sum, prize) => sum + prize.quantity, 0);
-}
-
-/**
- * Prize ids that count toward Finalise: each root nest and its descendants.
- */
-export function finalisePlacementPrizeIds(
-  prizes: PrizeCapacityRef[]
-): Set<string> {
-  const roots = prizes.filter((prize) => prize.parentPrizeId == null);
-  if (roots.length === 0) {
-    return new Set(prizes.map((prize) => prize.id));
-  }
-  const ids = new Set<string>();
-  for (const root of roots) {
-    for (const id of prizeSubtreeIds(root.id, prizes)) ids.add(id);
-  }
-  return ids;
-}
-
-/** How many assigned prizes count toward Finalise readiness. */
-export function countFinalisePlacements(
+export function stagePlacementProgress<
+  T extends PrizeCapacityRef & { prizeType: string },
+>(
   prizeIds: Iterable<string | null | undefined>,
-  prizes: PrizeCapacityRef[]
-): number {
-  const allowed = finalisePlacementPrizeIds(prizes);
+  prizes: T[],
+  prizeType: string
+): { count: number; total: number } {
+  const awarded = countAwardsByPrizeId(prizeIds);
+  let count = 0;
   let total = 0;
-  for (const prizeId of prizeIds) {
-    if (prizeId && allowed.has(prizeId)) total += 1;
+  for (const prize of prizes) {
+    if (prize.prizeType !== prizeType) continue;
+    total += prize.quantity;
+    count += Math.min(nestAwardedCount(prize, prizes, awarded), prize.quantity);
   }
-  return total;
+  return { count, total };
 }
 
-function hasChildPrizes(
-  prize: PrizeCapacityRef,
-  prizes: PrizeCapacityRef[]
-): boolean {
-  return prizes.some((child) => child.parentPrizeId === prize.id);
-}
-
-/**
- * Chip label counts: parents show nest occupancy / quantity
- * (children count toward the parent); leaves show exact awards / quantity.
- */
+/** Placement chip counts: assigned (own + descendants) / quantity. */
 export function prizeDisplayCounts(
   prize: PrizeCapacityRef,
   prizes: PrizeCapacityRef[],
   awarded: Map<string, number>
 ): { current: number; max: number } {
-  if (hasChildPrizes(prize, prizes)) {
-    return {
-      current: nestAwardedCount(prize, prizes, awarded),
-      max: prize.quantity,
-    };
-  }
   return {
-    current: awarded.get(prize.id) ?? 0,
+    current: nestAwardedCount(prize, prizes, awarded),
     max: prize.quantity,
   };
 }

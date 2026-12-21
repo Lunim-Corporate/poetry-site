@@ -9,10 +9,17 @@ import {
   getCompetitionOrThrow,
 } from "@/lib/judgingCompetition";
 import {
+  headJudgeStageFromStatus,
+  STAGE_PRIZE_TYPE,
+  stageAllowsPlacement,
+  stageLockedMessage,
+  type HeadJudgeStage,
+  type PrizeTypeValue,
+} from "@/lib/headJudgeStage";
+import {
   countAwardsByPrizeId,
-  countFinalisePlacements,
   isPrizeAtCapacity,
-  totalPlacementSlots,
+  stagePlacementProgress,
   type PrizeCapacityRef,
 } from "@/lib/prizeCapacity";
 import { prisma } from "@/lib/prisma";
@@ -31,13 +38,15 @@ function isShortlistedStatus(status: string): status is ShortlistedStatus {
   return (SHORTLISTED_STATUSES as readonly string[]).includes(status);
 }
 
+type PrizeWithType = PrizeCapacityRef & { prizeType: PrizeTypeValue };
+
 async function loadPrizeCapacityContext(
   mainJudgeUserId: string,
   competitionId: string
 ) {
   const [prizes, judgements] = await Promise.all([
     prisma.prize.findMany({
-      select: { id: true, quantity: true, parentPrizeId: true },
+      select: { id: true, quantity: true, parentPrizeId: true, prizeType: true },
     }),
     prisma.judgement.findMany({
       where: {
@@ -50,7 +59,7 @@ async function loadPrizeCapacityContext(
   ]);
 
   return {
-    prizes: prizes as PrizeCapacityRef[],
+    prizes: prizes as PrizeWithType[],
     awarded: countAwardsByPrizeId(judgements.map((j) => j.prizeId)),
   };
 }
@@ -107,22 +116,49 @@ async function getMainJudgeProfileId(mainJudgeUserId: string) {
   return profile.id;
 }
 
-async function assertPlacementsNotFinalised(
+async function getMainJudgeSelection(
+  mainJudgeUserId: string,
+  competitionId: string
+) {
+  const profileId = await getMainJudgeProfileId(mainJudgeUserId);
+  const selection = await prisma.selection.findUnique({
+    where: { judgeId_competitionId: { judgeId: profileId, competitionId } },
+    select: { id: true, status: true },
+  });
+  return {
+    profileId,
+    selection,
+    stage: headJudgeStageFromStatus(selection?.status),
+  };
+}
+
+/**
+ * Throws unless the head judge is in one of `allowed` stages. `bypass` is true
+ * when an admin acts after the final stage: the admin isn't the head judge,
+ * so finalisation doesn't lock their edits and the stage rules are skipped.
+ */
+async function requireMainJudgeStage(
   mainJudgeUserId: string,
   competitionId: string,
-  isAdmin = false
-) {
-  // Admin is not the head judge — finalisation does not lock their edits.
-  if (isAdmin) return;
-
-  const profileId = await getMainJudgeProfileId(mainJudgeUserId);
-  const finalised = await prisma.selection.findUnique({
-    where: { judgeId_competitionId: { judgeId: profileId, competitionId } },
-    select: { id: true },
-  });
-  if (finalised) {
-    throw new Error("Placements have already been finalised.");
+  isAdmin: boolean,
+  allowed: HeadJudgeStage[]
+): Promise<{ stage: HeadJudgeStage; bypass: boolean }> {
+  const { stage } = await getMainJudgeSelection(mainJudgeUserId, competitionId);
+  if (isAdmin && stage === "finalised") return { stage, bypass: true };
+  if (!allowed.includes(stage)) {
+    throw new Error(stageLockedMessage(stage));
   }
+  return { stage, bypass: false };
+}
+
+const PLACEMENT_STAGES: HeadJudgeStage[] = ["longlist", "shortlist", "selection"];
+
+function prizeTypeOf(
+  prizes: PrizeWithType[],
+  prizeId: string | null | undefined
+): PrizeTypeValue | null {
+  if (!prizeId) return null;
+  return prizes.find((prize) => prize.id === prizeId)?.prizeType ?? null;
 }
 
 /**
@@ -218,7 +254,7 @@ export async function setMainJudgeReceived(
   competitionId: string
 ) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  await requireMainJudgeStage(mainJudgeUserId, competitionId, isAdmin, ["longlist"]);
   const { book } = await getSelectionContext(bookId, competitionId);
 
   if (received) {
@@ -259,7 +295,7 @@ export async function setMainJudgeRejected(
   competitionId: string
 ) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  await requireMainJudgeStage(mainJudgeUserId, competitionId, isAdmin, ["longlist"]);
   const { book } = await getSelectionContext(bookId, competitionId);
 
   if (!isMainJudgeReceivedStatus(book.status)) {
@@ -337,11 +373,32 @@ export async function setMainJudgePrize(
   competitionId: string
 ) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  const { stage, bypass } = await requireMainJudgeStage(
+    mainJudgeUserId,
+    competitionId,
+    isAdmin,
+    PLACEMENT_STAGES
+  );
   const { book } = await getSelectionContext(bookId, competitionId);
 
   if (!isMainJudgeReceivedStatus(book.status)) {
     throw new Error("Mark the book as received before setting a prize.");
+  }
+
+  const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
+  const { prizes, awarded } = await loadPrizeCapacityContext(
+    mainJudgeUserId,
+    competitionId
+  );
+  if (
+    !bypass &&
+    !stageAllowsPlacement(
+      stage,
+      prizeTypeOf(prizes, existing?.prizeId),
+      prizeTypeOf(prizes, prizeId)
+    )
+  ) {
+    throw new Error(stageLockedMessage(stage));
   }
 
   if (prizeId) {
@@ -349,20 +406,12 @@ export async function setMainJudgePrize(
       throw new Error("Cannot assign a prize to a rejected book.");
     }
 
-    const prize = await prisma.prize.findUnique({
-      where: { id: prizeId },
-      select: { id: true, quantity: true, parentPrizeId: true },
-    });
+    const prize = prizes.find((p) => p.id === prizeId);
     if (!prize) {
       throw new Error("Prize not found.");
     }
 
-    const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
     if (existing?.prizeId !== prizeId) {
-      const { prizes, awarded } = await loadPrizeCapacityContext(
-        mainJudgeUserId,
-        competitionId
-      );
       if (
         isPrizeAtCapacity(prize, prizes, awarded, {
           ignorePrizeId: existing?.prizeId ?? null,
@@ -431,7 +480,7 @@ export async function setMainJudgePrize(
 /** Bulk reset → not received. Skips books already reset or not in a selection. */
 export async function bulkMainJudgeReset(bookIds: string[], competitionId: string) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  await requireMainJudgeStage(mainJudgeUserId, competitionId, isAdmin, ["longlist"]);
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
@@ -464,7 +513,7 @@ export async function bulkMainJudgeMarkReceived(
   competitionId: string
 ) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  await requireMainJudgeStage(mainJudgeUserId, competitionId, isAdmin, ["longlist"]);
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
@@ -486,7 +535,7 @@ export async function bulkMainJudgeMarkReceived(
 /** Bulk reject. Skips already rejected or not in a selection. Forces receive first if needed. */
 export async function bulkMainJudgeReject(bookIds: string[], competitionId: string) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  await requireMainJudgeStage(mainJudgeUserId, competitionId, isAdmin, ["longlist"]);
   const uniqueIds = [...new Set(bookIds)];
 
   for (const bookId of uniqueIds) {
@@ -531,30 +580,40 @@ export async function bulkMainJudgePrize(
   competitionId: string
 ) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  const { stage, bypass } = await requireMainJudgeStage(
+    mainJudgeUserId,
+    competitionId,
+    isAdmin,
+    PLACEMENT_STAGES
+  );
   const uniqueIds = [...new Set(bookIds)];
 
-  let targetPrize: PrizeCapacityRef | null = null;
-  let capacity:
-    | Awaited<ReturnType<typeof loadPrizeCapacityContext>>
-    | null = null;
+  const capacity = await loadPrizeCapacityContext(mainJudgeUserId, competitionId);
+  let targetPrize: PrizeWithType | null = null;
   if (prizeId) {
-    const prize = await prisma.prize.findUnique({
-      where: { id: prizeId },
-      select: { id: true, quantity: true, parentPrizeId: true },
-    });
-    if (!prize) return;
-    targetPrize = prize;
-    capacity = await loadPrizeCapacityContext(mainJudgeUserId, competitionId);
+    targetPrize = capacity.prizes.find((prize) => prize.id === prizeId) ?? null;
+    if (!targetPrize) return;
   }
+  const targetType = targetPrize?.prizeType ?? null;
 
   for (const bookId of uniqueIds) {
     const context = await findSelectionContext(bookId, competitionId);
     if (!context) continue;
     const { book } = context;
+    const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
 
-    if (prizeId && targetPrize && capacity) {
-      const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
+    if (
+      !bypass &&
+      !stageAllowsPlacement(
+        stage,
+        prizeTypeOf(capacity.prizes, existing?.prizeId),
+        targetType
+      )
+    ) {
+      continue;
+    }
+
+    if (prizeId && targetPrize) {
       if (existing?.prizeId === prizeId && book.status === "MAIN_ACCEPTED") {
         continue;
       }
@@ -601,7 +660,6 @@ export async function bulkMainJudgePrize(
       );
     } else {
       if (!isMainJudgeReceivedStatus(book.status)) continue;
-      const existing = await getMainJudgeJudgement(bookId, mainJudgeUserId);
       if (!existing?.prizeId && book.status !== "MAIN_ACCEPTED") continue;
 
       await prisma.$transaction([
@@ -642,7 +700,12 @@ export async function saveMainJudgeReview(
   competitionId: string
 ) {
   const { mainJudgeUserId, isAdmin } = await requireMainJudgeActor(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId, isAdmin);
+  await requireMainJudgeStage(
+    mainJudgeUserId,
+    competitionId,
+    isAdmin,
+    PLACEMENT_STAGES
+  );
   const { book } = await getSelectionContext(bookId, competitionId);
 
   if (!isMainJudgeReceivedStatus(book.status)) {
@@ -671,20 +734,32 @@ export async function saveMainJudgeReview(
   revalidatePath("/dashboard");
 }
 
-export async function finaliseMainJudgePlacements(competitionId: string) {
-  const { mainJudgeUserId } = await requireMainJudgeActor(competitionId);
-  const profileId = await getMainJudgeProfileId(mainJudgeUserId);
-  const competition = await getCompetitionOrThrow(competitionId);
-  await assertPlacementsNotFinalised(mainJudgeUserId, competitionId);
+const STAGE_NOUN: Record<Exclude<HeadJudgeStage, "finalised">, string> = {
+  longlist: "longlist",
+  shortlist: "shortlist",
+  selection: "selection",
+};
 
-  const prizes = await prisma.prize.findMany({
-    select: { id: true, quantity: true, parentPrizeId: true },
-  });
-  const totalPlacements = totalPlacementSlots(prizes);
-  if (totalPlacements === 0) {
-    throw new Error("No placements are configured.");
+/**
+ * Submit the head judge's current stage:
+ * longlist → creates their Selection as LONGLISTED and rejects every book not
+ * on the longlist; shortlist → SHORTLISTED; selection → SELECTED, accepting
+ * the placed books and rejecting the rest.
+ */
+export async function finaliseMainJudgeStage(competitionId: string) {
+  const { mainJudgeUserId } = await requireMainJudgeActor(competitionId);
+  const competition = await getCompetitionOrThrow(competitionId);
+  const { profileId, selection, stage } = await getMainJudgeSelection(
+    mainJudgeUserId,
+    competitionId
+  );
+  if (stage === "finalised") {
+    throw new Error("Placements have already been finalised.");
   }
 
+  const prizes = await prisma.prize.findMany({
+    select: { id: true, quantity: true, parentPrizeId: true, prizeType: true },
+  });
   const prizeJudgements = await prisma.judgement.findMany({
     where: {
       judgeId: mainJudgeUserId,
@@ -694,16 +769,31 @@ export async function finaliseMainJudgePlacements(competitionId: string) {
     select: { bookId: true, prizeId: true },
   });
 
-  const awardedCount = countFinalisePlacements(
+  const noun = STAGE_NOUN[stage];
+  const { count, total } = stagePlacementProgress(
     prizeJudgements.map((judgement) => judgement.prizeId),
-    prizes
+    prizes,
+    STAGE_PRIZE_TYPE[stage]
   );
-  if (awardedCount !== totalPlacements) {
+  if (total === 0) {
+    throw new Error(`No ${noun} places are configured.`);
+  }
+  if (count !== total) {
     throw new Error(
-      `Award exactly ${totalPlacements} placement${
-        totalPlacements === 1 ? "" : "s"
-      } before finalising.`
+      `Fill all ${total} ${noun} place${total === 1 ? "" : "s"} before finalising.`
     );
+  }
+
+  if (stage === "shortlist") {
+    const { count: updated } = await prisma.selection.updateMany({
+      where: { id: selection?.id, status: "LONGLISTED" },
+      data: { status: "SHORTLISTED" },
+    });
+    if (updated === 0) {
+      throw new Error("The shortlist has already been finalised.");
+    }
+    revalidatePath("/dashboard");
+    return;
   }
 
   const scopedBooks = await prisma.book.findMany({
@@ -714,31 +804,46 @@ export async function finaliseMainJudgePlacements(competitionId: string) {
         assignedJudge: { selections: { some: { competitionId } } },
       },
     },
-    select: { id: true },
+    select: { id: true, status: true },
   });
 
+  const isFinalStage = stage === "selection";
   const prizeBookIds = prizeJudgements.map((judgement) => judgement.bookId);
   const prizeBookIdSet = new Set(prizeBookIds);
   const rejectIds = scopedBooks
-    .filter((book) => !prizeBookIdSet.has(book.id))
+    .filter(
+      (book) =>
+        !prizeBookIdSet.has(book.id) &&
+        !(isFinalStage && book.status === "MAIN_REJECTED")
+    )
     .map((book) => book.id);
 
   const judgedAt = new Date();
 
   try {
     await prisma.$transaction(async (tx) => {
-      await tx.selection.create({
-        data: {
-          judgeId: profileId,
-          competitionId,
-          status: "SELECTED",
-          reference: buildSelectionReference(
-            "MJ",
-            mainJudgeUserId,
-            competition.startDate
-          ),
-        },
-      });
+      if (isFinalStage) {
+        const { count: updated } = await tx.selection.updateMany({
+          where: { id: selection?.id, status: "SHORTLISTED" },
+          data: { status: "SELECTED" },
+        });
+        if (updated === 0) {
+          throw new Error("Placements have already been finalised.");
+        }
+      } else {
+        await tx.selection.create({
+          data: {
+            judgeId: profileId,
+            competitionId,
+            status: "LONGLISTED",
+            reference: buildSelectionReference(
+              "MJ",
+              mainJudgeUserId,
+              competition.startDate
+            ),
+          },
+        });
+      }
 
       if (prizeBookIds.length > 0) {
         await tx.book.updateMany({
@@ -763,10 +868,9 @@ export async function finaliseMainJudgePlacements(competitionId: string) {
                 judgeId: mainJudgeUserId,
               },
             },
-            data: {
-              accepted: true,
-              judgedAt,
-            },
+            data: isFinalStage
+              ? { accepted: true, judgedAt }
+              : { accepted: true },
           })
         )
       );
@@ -796,7 +900,7 @@ export async function finaliseMainJudgePlacements(competitionId: string) {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      throw new Error("Placements have already been finalised.");
+      throw new Error("The longlist has already been finalised.");
     }
     throw error;
   }

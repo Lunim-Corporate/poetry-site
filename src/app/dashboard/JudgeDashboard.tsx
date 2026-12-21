@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  useEffect,
+  useCallback,
   useMemo,
   useState,
   useTransition,
@@ -17,19 +17,26 @@ import {
   bulkMainJudgePrize,
   bulkMainJudgeReject,
   bulkMainJudgeReset,
-  finaliseMainJudgePlacements,
+  finaliseMainJudgeStage,
   saveMainJudgeReview,
   setMainJudgePrize,
   setMainJudgeReceived,
   setMainJudgeRejected,
 } from "@/app/dashboard/judge-actions";
 import {
+  STAGE_PRIZE_TYPE,
+  stageAllowsBookChange,
+  stageAllowsReceiveAndReject,
+  stageLockedMessage,
+  stagePlacementTypes,
+  type HeadJudgeStage,
+} from "@/lib/headJudgeStage";
+import {
   countAwardsByPrizeId,
-  countFinalisePlacements,
   expandPlacementFilterPrizeIds,
   isPrizeAtCapacity,
   prizeDisplayCounts,
-  totalPlacementSlots,
+  stagePlacementProgress,
 } from "@/lib/prizeCapacity";
 import type {
   JudgeDashboardBook,
@@ -74,6 +81,49 @@ const selectChevronStyle = {
 
 const textareaClassName =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#23100A]/20 focus:border-[#23100A] min-h-[112px] resize-y";
+
+const STAGE_COPY: Record<
+  Exclude<HeadJudgeStage, "finalised">,
+  {
+    button: string;
+    incompleteTitle: string;
+    incompleteBody: (total: number) => string;
+    confirmTitle: string;
+    confirmBody: (total: number) => string;
+    confirmButton: string;
+  }
+> = {
+  longlist: {
+    button: "Finalise longlist",
+    incompleteTitle: "Longlist incomplete",
+    incompleteBody: (total) =>
+      `You need to fill all ${total} longlist places before you can finalise it.`,
+    confirmTitle: "Finalise your longlist?",
+    confirmBody: (total) =>
+      `This will lock your longlist of ${total} books. Every other book will be rejected, and you won't be able to change them afterwards.`,
+    confirmButton: "Yes, finalise longlist",
+  },
+  shortlist: {
+    button: "Finalise shortlist",
+    incompleteTitle: "Shortlist incomplete",
+    incompleteBody: (total) =>
+      `You need to fill all ${total} shortlist places before you can finalise it.`,
+    confirmTitle: "Finalise your shortlist?",
+    confirmBody: (total) =>
+      `This will lock your shortlist of ${total} books. You won't be able to change it afterwards.`,
+    confirmButton: "Yes, finalise shortlist",
+  },
+  selection: {
+    button: "Finalise selection",
+    incompleteTitle: "Selection incomplete",
+    incompleteBody: (total) =>
+      `You need to award all ${total} winning placements before you can finalise your selection.`,
+    confirmTitle: "Finalise your selection?",
+    confirmBody: (total) =>
+      `This will lock your ${total} winning placements to be sent to the competition administrator. You won't be able to change them afterwards.`,
+    confirmButton: "Yes, finalise selection",
+  },
+};
 
 function statusLabelForBook(
   book: JudgeDashboardBook,
@@ -213,7 +263,8 @@ function compareFinalisedBooks(
 function bookToRow(
   book: JudgeDashboardBook,
   prizeNameById: Map<string, string>,
-  prizeDisplayOrderById: Map<string, number>
+  prizeDisplayOrderById: Map<string, number>,
+  editable: boolean
 ): JudgingTableRow {
   const prizeName = book.prizeId
     ? prizeNameById.get(book.prizeId) ?? null
@@ -229,7 +280,7 @@ function bookToRow(
     statusLabel: statusLabelForBook(book, prizeName),
     statusTone: statusToneForBook(book.status, book.inSelection),
     judgeName: book.filterJudgeName,
-    checkboxDisabled: !book.inSelection,
+    checkboxDisabled: !editable,
     sortGroup: book.inSelection
       ? 0
       : book.status === "SUB_REJECTED"
@@ -281,11 +332,12 @@ export default function JudgeDashboard({
   const [judgeFilter, setJudgeFilter] = useState<string[]>([]);
   const [placementFilter, setPlacementFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [finalized, setFinalized] = useState(data.finalized);
+  const { stage, finalized } = data;
   const [incompletePlacementsOpen, setIncompletePlacementsOpen] =
     useState(false);
   const [confirmFinaliseOpen, setConfirmFinaliseOpen] = useState(false);
-  const [finalisePending, setFinalisePending] = useState(false);
+  const [finalisePending, startFinaliseTransition] = useTransition();
+  const [finaliseError, setFinaliseError] = useState("");
   const [reorderLockedOpen, setReorderLockedOpen] = useState(false);
   const [actionsLockedKind, setActionsLockedKind] = useState<
     "button" | "control" | null
@@ -303,7 +355,7 @@ export default function JudgeDashboard({
   const [bulkTransitionPending, startBulkTransition] = useTransition();
   const activeBulkAction = bulkTransitionPending ? bulkPendingAction : null;
   const bulkPending = activeBulkAction !== null;
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [tickedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkPrizeChoice, setBulkPrizeChoice] = useState("");
   const [actionError, setActionError] = useState("");
 
@@ -311,23 +363,38 @@ export default function JudgeDashboard({
   const subJudges = data.subJudges;
   const allBooks = data.books;
 
-  useEffect(() => {
-    setFinalized(data.finalized);
-  }, [data.finalized]);
+  const prizeTypeById = useMemo(
+    () => new Map(prizes.map((prize) => [prize.id, prize.prizeType])),
+    [prizes]
+  );
+  const isBookEditable = useCallback(
+    (book: JudgeDashboardBook) =>
+      book.inSelection &&
+      stageAllowsBookChange(
+        stage,
+        book.prizeId ? (prizeTypeById.get(book.prizeId) ?? null) : null
+      ),
+    [stage, prizeTypeById]
+  );
+  const canReceiveAndReject = stageAllowsReceiveAndReject(stage);
+  const stagePrizeTypes = stagePlacementTypes(stage);
+  const stagePrizes = prizes.filter((prize) =>
+    stagePrizeTypes.includes(prize.prizeType)
+  );
+  const stageCopy = stage === "finalised" ? null : STAGE_COPY[stage];
 
   const awardedByPrizeId = useMemo(
     () => countAwardsByPrizeId(allBooks.map((book) => book.prizeId)),
     [allBooks]
   );
-  /** Current prize of each ticked book; a book's own slot is freed when it is re-placed. */
-  const bulkSelectedPrizeIds = selectedIds.map(
-    (id) => allBooks.find((book) => book.id === id)?.prizeId ?? null
-  );
-  const placementsAdded = countFinalisePlacements(
-    allBooks.map((book) => book.prizeId),
-    prizes
-  );
-  const totalPlacements = totalPlacementSlots(prizes);
+  const { count: placementsAdded, total: totalPlacements } =
+    stage === "finalised"
+    ? { count: 0, total: 0 }
+    : stagePlacementProgress(
+        allBooks.map((book) => book.prizeId),
+        prizes,
+        STAGE_PRIZE_TYPE[stage]
+      );
   const placementsReady =
     totalPlacements > 0 && placementsAdded >= totalPlacements;
 
@@ -403,22 +470,44 @@ export default function JudgeDashboard({
     finalized,
   ]);
 
-  useEffect(() => {
+  /** Ticked books that are still listed and editable. */
+  const selectedIds = useMemo(() => {
     const visibleSelectable = new Set(
-      filteredBooks.filter((book) => book.inSelection).map((book) => book.id)
+      filteredBooks.filter(isBookEditable).map((book) => book.id)
     );
-    setSelectedIds((prev) => {
-      const next = prev.filter((id) => visibleSelectable.has(id));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [filteredBooks]);
+    const visible = tickedIds.filter((id) => visibleSelectable.has(id));
+    return visible.length === tickedIds.length ? tickedIds : visible;
+  }, [tickedIds, filteredBooks, isBookEditable]);
+
+  const bulkSelectedPrizeIds = selectedIds.map(
+    (id) => allBooks.find((book) => book.id === id)?.prizeId ?? null
+  );
+  /** Prizes no ticked book can move into. */
+  const bulkBlockedPrizeIds = new Set(
+    prizes
+      .filter((prize) =>
+        bulkSelectedPrizeIds.length > 0
+          ? bulkSelectedPrizeIds.every((ignorePrizeId) =>
+              isPrizeAtCapacity(prize, prizes, awardedByPrizeId, {
+                ignorePrizeId,
+              })
+            )
+          : isPrizeAtCapacity(prize, prizes, awardedByPrizeId)
+      )
+      .map((prize) => prize.id)
+  );
 
   const tableRows = useMemo(
     () =>
       filteredBooks.map((book) =>
-        bookToRow(book, prizeNameById, prizeDisplayOrderById)
+        bookToRow(
+          book,
+          prizeNameById,
+          prizeDisplayOrderById,
+          isBookEditable(book)
+        )
       ),
-    [filteredBooks, prizeNameById, prizeDisplayOrderById]
+    [filteredBooks, prizeNameById, prizeDisplayOrderById, isBookEditable]
   );
 
   const bookById = useMemo(() => {
@@ -531,8 +620,10 @@ export default function JudgeDashboard({
     return mainReviewDrafts[book.id] ?? book.mainReview;
   }
 
-  function openLockedNoticeIfFinalized(event: MouseEvent<HTMLButtonElement>) {
-    if (!finalized) return;
+  function openLockedNoticeUnlessReceiveAllowed(
+    event: MouseEvent<HTMLButtonElement>
+  ) {
+    if (canReceiveAndReject) return;
     event.preventDefault();
     setActionsLockedKind("button");
   }
@@ -545,6 +636,7 @@ export default function JudgeDashboard({
     const inSelection = book.inSelection;
     const mainReceived = isMainReceivedStatus(book.status);
     const rejected = book.status === "MAIN_REJECTED";
+    const placementEditable = isBookEditable(book);
     const mainReviewText = getMainReviewText(book);
 
     const actionButtonClass = (active: boolean) =>
@@ -629,7 +721,7 @@ export default function JudgeDashboard({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <RowActionButton
-                onClick={openLockedNoticeIfFinalized}
+                onClick={openLockedNoticeUnlessReceiveAllowed}
                 action={() => {
                   if (pendingBookIds.has(book.id)) return;
                   return runAction(
@@ -646,9 +738,9 @@ export default function JudgeDashboard({
               </RowActionButton>
               {mainReceived && (
                 <>
-                  {(!finalized || rejected) && (
+                  {(canReceiveAndReject || rejected) && (
                     <RowActionButton
-                      onClick={openLockedNoticeIfFinalized}
+                      onClick={openLockedNoticeUnlessReceiveAllowed}
                       action={() => {
                         if (pendingBookIds.has(book.id)) return;
                         return runAction(
@@ -669,12 +761,12 @@ export default function JudgeDashboard({
                       value={book.prizeId ?? ""}
                       disabled={pendingBookIds.has(book.id)}
                       onMouseDown={(e) => {
-                        if (!finalized) return;
+                        if (placementEditable) return;
                         e.preventDefault();
                         setActionsLockedKind("control");
                       }}
                       onChange={(e) => {
-                        if (finalized) return;
+                        if (!placementEditable) return;
                         const value = e.target.value;
                         runAction(
                           async () => {
@@ -687,19 +779,20 @@ export default function JudgeDashboard({
                       style={selectChevronStyle}
                       aria-label="Prize"
                     >
-                      <option value="">No placement</option>
+                      <option value="" disabled={stage !== "longlist"}>
+                        No placement
+                      </option>
                       {prizes.map((prize) => {
-                        const usedUp = isPrizeAtCapacity(
-                          prize,
-                          prizes,
-                          awardedByPrizeId,
-                          { ignorePrizeId: book.prizeId }
-                        );
+                        const unavailable =
+                          !stagePrizeTypes.includes(prize.prizeType) ||
+                          isPrizeAtCapacity(prize, prizes, awardedByPrizeId, {
+                            ignorePrizeId: book.prizeId,
+                          });
                         return (
                           <option
                             key={prize.id}
                             value={prize.id}
-                            disabled={usedUp}
+                            disabled={unavailable}
                           >
                             {prize.name}
                           </option>
@@ -784,11 +877,12 @@ export default function JudgeDashboard({
 
       {competitionSelect}
 
-      {!finalized && (
-        <div>
+      {stageCopy && (
+        <div className="space-y-2">
           <button
             type="button"
             disabled={finalisePending}
+            aria-busy={finalisePending || undefined}
             aria-disabled={!placementsReady || undefined}
             onClick={() => {
               if (!placementsReady) {
@@ -803,8 +897,21 @@ export default function JudgeDashboard({
                 : "border-2 border-slate-300 bg-slate-200 text-slate-600 cursor-pointer font-bold py-2.5 px-5 rounded-lg text-base transition-colors"
             }
           >
-            Finalise placements &middot; {placementsAdded}/{totalPlacements}
+            <BulkControlLabel
+              pending={finalisePending}
+              label={
+                <>
+                  {stageCopy.button} &middot; {placementsAdded}/
+                  {totalPlacements}
+                </>
+              }
+            />
           </button>
+          {finaliseError && (
+            <p className="text-sm text-red-800" role="alert">
+              {finaliseError}
+            </p>
+          )}
         </div>
       )}
 
@@ -998,6 +1105,8 @@ export default function JudgeDashboard({
         <div className="flex flex-wrap items-center gap-3 min-h-[2.625rem]">
           {selectedIds.length > 0 && !finalized && (
             <div className="flex flex-wrap gap-2 items-center">
+              {canReceiveAndReject && (
+              <>
               <button
                 type="button"
                 onClick={bulkReset}
@@ -1034,6 +1143,8 @@ export default function JudgeDashboard({
                   label="Reject"
                 />
               </button>
+              </>
+              )}
               <div className="inline-flex flex-nowrap items-center gap-2 shrink-0">
                 <select
                   id="bulk-prize"
@@ -1047,30 +1158,27 @@ export default function JudgeDashboard({
                   aria-label="Prize"
                 >
                   <option value="">Select placement...</option>
-                  {prizes.map((prize) => {
-                    const usedUp =
-                      bulkSelectedPrizeIds.length > 0
-                        ? bulkSelectedPrizeIds.every((ignorePrizeId) =>
-                            isPrizeAtCapacity(prize, prizes, awardedByPrizeId, {
-                              ignorePrizeId,
-                            })
-                          )
-                        : isPrizeAtCapacity(prize, prizes, awardedByPrizeId);
-                    return (
-                      <option
-                        key={prize.id}
-                        value={prize.id}
-                        disabled={usedUp && bulkPrizeChoice !== prize.id}
-                      >
-                        {prize.name}
-                      </option>
-                    );
-                  })}
+                  {prizes.map((prize) => (
+                    <option
+                      key={prize.id}
+                      value={prize.id}
+                      disabled={
+                        !stagePrizeTypes.includes(prize.prizeType) ||
+                        bulkBlockedPrizeIds.has(prize.id)
+                      }
+                    >
+                      {prize.name}
+                    </option>
+                  ))}
                 </select>
                 <button
                   type="button"
                   onClick={bulkPlace}
-                  disabled={bulkPending || !bulkPrizeChoice}
+                  disabled={
+                    bulkPending ||
+                    !stagePrizes.some((prize) => prize.id === bulkPrizeChoice) ||
+                    bulkBlockedPrizeIds.has(bulkPrizeChoice)
+                  }
                   aria-busy={activeBulkAction === "prize"}
                   className={bulkActionButtonClass}
                 >
@@ -1161,8 +1269,7 @@ export default function JudgeDashboard({
                 : "Button disabled"}
             </h3>
             <p className="text-base text-slate-600 leading-relaxed mb-5">
-              Now that the placements have been finalised, the status of the
-              books can&apos;t be changed.
+              {stageLockedMessage(stage)}
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
@@ -1177,7 +1284,7 @@ export default function JudgeDashboard({
         </div>
       )}
 
-      {incompletePlacementsOpen && (
+      {incompletePlacementsOpen && stageCopy && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={() => setIncompletePlacementsOpen(false)}
@@ -1193,11 +1300,10 @@ export default function JudgeDashboard({
               id="incomplete-placements-title"
               className="text-lg font-semibold text-slate-900 mb-2"
             >
-              Placements incomplete
+              {stageCopy.incompleteTitle}
             </h3>
             <p className="text-base text-slate-600 leading-relaxed mb-5">
-              You need to have assigned all placements before you can finalise
-              them.
+              {stageCopy.incompleteBody(totalPlacements)}
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
@@ -1212,7 +1318,7 @@ export default function JudgeDashboard({
         </div>
       )}
 
-      {confirmFinaliseOpen && (
+      {confirmFinaliseOpen && stageCopy && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={() => setConfirmFinaliseOpen(false)}
@@ -1228,12 +1334,10 @@ export default function JudgeDashboard({
               id="confirm-finalise-placements-title"
               className="text-lg font-semibold text-slate-900 mb-2"
             >
-              Finalise your placements?
+              {stageCopy.confirmTitle}
             </h3>
             <p className="text-base text-slate-600 leading-relaxed mb-5">
-              This will lock your placement of {totalPlacements} books to be
-              sent to the competition administrator. You won&apos;t be able to
-              change it afterwards.
+              {stageCopy.confirmBody(totalPlacements)}
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
@@ -1242,26 +1346,24 @@ export default function JudgeDashboard({
                 onClick={() => {
                   if (finalisePending) return;
                   setConfirmFinaliseOpen(false);
-                  setFinalisePending(true);
-                  setActionError("");
-                  void finaliseMainJudgePlacements(competitionId)
-                    .then(() => {
-                      setFinalized(true);
-                    })
-                    .catch((error: unknown) => {
-                      setActionError(
+                  setFinaliseError("");
+                  startFinaliseTransition(async () => {
+                    try {
+                      await finaliseMainJudgeStage(competitionId);
+                      setSelectedIds([]);
+                      setBulkPrizeChoice("");
+                    } catch (error) {
+                      setFinaliseError(
                         error instanceof Error
                           ? error.message
                           : "Something went wrong."
                       );
-                    })
-                    .finally(() => {
-                      setFinalisePending(false);
-                    });
+                    }
+                  });
                 }}
                 className="flex-1 border-2 border-[#23100A] bg-[#FFE169] hover:bg-[#23100A] hover:text-[#FFE169] disabled:opacity-40 disabled:cursor-not-allowed text-[#23100A] font-bold py-2.5 px-4 rounded-lg text-base transition-colors"
               >
-                Yes, finalise placements
+                {stageCopy.confirmButton}
               </button>
               <button
                 type="button"

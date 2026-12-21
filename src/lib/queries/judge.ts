@@ -1,5 +1,6 @@
 import "server-only";
 
+import { headJudgeStageFromStatus } from "@/lib/headJudgeStage";
 import { prisma } from "@/lib/prisma";
 import type {
   JudgeDashboardData,
@@ -50,6 +51,7 @@ export async function getJudgeDashboardData(
         quantity: true,
         displayOrder: true,
         parentPrizeId: true,
+        prizeType: true,
       },
       orderBy: { displayOrder: "desc" },
     }),
@@ -62,7 +64,7 @@ export async function getJudgeDashboardData(
             id: true,
             selections: {
               where: { competitionId },
-              select: { id: true },
+              select: { status: true },
             },
           },
         },
@@ -123,7 +125,9 @@ export async function getJudgeDashboardData(
   ]);
 
   const mainJudgeUserId = mainJudge?.id ?? null;
-  const finalized = Boolean(mainJudge?.judgeProfile?.selections.length);
+  const stage = headJudgeStageFromStatus(
+    mainJudge?.judgeProfile?.selections[0]?.status
+  );
 
   return {
     competitionId,
@@ -133,7 +137,8 @@ export async function getJudgeDashboardData(
       status: statusFromSelection(judge.selections[0]?.status),
     })),
     prizes,
-    finalized,
+    stage,
+    finalized: stage === "finalised",
     books: books.map((book) => {
       const assignedJudge = book.submission.assignedJudge;
       const filterJudgeUserId = assignedJudge?.user.id;

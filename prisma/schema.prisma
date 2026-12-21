@@ -41,8 +41,17 @@ enum FulfillmentStatus {
   COMPLETED
 }
 
-/// Head judges only use SELECTED, meaning placements are finalised.
+enum PrizeType {
+  LONGLIST
+  SHORTLIST
+  WINNER
+}
+
+/// LONGLISTED and SHORTLISTED are used only by the head judge.
+/// For the head judge, SELECTED means placements are finalised.
 enum SelectionStatus {
+  LONGLISTED
+  SHORTLISTED
   SELECTED
   POSTED
 }
@@ -69,13 +78,13 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  judgingCompetition        Competition? @relation("UserJudgingCompetition", fields: [judgingCompetitionId], references: [id], onDelete: SetNull)
-  judgeProfile              JudgeProfile?
-  submissions               Submission[]
-  judgements                Judgement[]
-  checkouts                 Checkout[]
-  emailConfirmationTokens   EmailConfirmationToken[]
-  passwordResetTokens       PasswordResetToken[]
+  judgingCompetition      Competition?             @relation("UserJudgingCompetition", fields: [judgingCompetitionId], references: [id], onDelete: SetNull)
+  judgeProfile            JudgeProfile?
+  submissions             Submission[]
+  judgements              Judgement[]
+  checkouts               Checkout[]
+  emailConfirmationTokens EmailConfirmationToken[]
+  passwordResetTokens     PasswordResetToken[]
 
   @@map("users")
 }
@@ -134,11 +143,11 @@ model Checkout {
   currency              String         @default("gbp") @db.VarChar(3)
   status                CheckoutStatus @default(PENDING)
 
-  guestAccessTokenHash  String?        @map("guest_access_token_hash") @db.VarChar(64)
-  guestAccessExpiresAt  DateTime?      @map("guest_access_expires_at")
+  guestAccessTokenHash String?   @map("guest_access_token_hash") @db.VarChar(64)
+  guestAccessExpiresAt DateTime? @map("guest_access_expires_at")
 
-  createdAt             DateTime       @default(now()) @map("created_at")
-  updatedAt             DateTime       @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   user        User                @relation(fields: [userId], references: [id])
   competition Competition         @relation(fields: [competitionId], references: [id])
@@ -198,24 +207,24 @@ model JudgeProfile {
 // -------------------------------------
 
 model Competition {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String   @db.VarChar(255)
-  startDate   DateTime @map("start_date") @db.Date
-  endDate     DateTime @map("end_date") @db.Date
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @db.VarChar(255)
+  startDate         DateTime @map("start_date") @db.Date
+  endDate           DateTime @map("end_date") @db.Date
   /// Books each filter judge receives per allocation round.
-  booksPerRound     Int @default(10) @map("books_per_round")
+  booksPerRound     Int      @default(10) @map("books_per_round")
   /// Most books any one filter judge can be allocated; overflow goes to the head judge.
-  maxBooksPerBucket Int @default(100) @map("max_books_per_bucket")
+  maxBooksPerBucket Int      @default(100) @map("max_books_per_bucket")
   /// Books a filter judge must select before submitting their shortlist.
-  booksPerSelection Int @default(10) @map("books_per_selection")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  booksPerSelection Int      @default(10) @map("books_per_selection")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
-  submissions   Submission[]
-  checkouts     Checkout[]
-  entryFees     EntryFee[]
-  selections    Selection[]
-  judgingUsers  User[]       @relation("UserJudgingCompetition")
+  submissions  Submission[]
+  checkouts    Checkout[]
+  entryFees    EntryFee[]
+  selections   Selection[]
+  judgingUsers User[]       @relation("UserJudgingCompetition")
 
   @@map("competitions")
 }
@@ -225,17 +234,17 @@ model Competition {
 // -------------------------------------
 
 model EntryFee {
-  id                String    @id @default(uuid()) @db.Uuid
-  competitionId     String    @map("competition_id") @db.Uuid
-  name              String    @db.VarChar(100)
-  feeSingleBook     Decimal   @map("fee_single_book") @db.Decimal(10, 2)
-  feeMultipleBooks  Decimal   @map("fee_multiple_books") @db.Decimal(10, 2)
-  fromDate          DateTime? @map("from_date") @db.Date
-  toDate            DateTime? @map("to_date") @db.Date
+  id               String    @id @default(uuid()) @db.Uuid
+  competitionId    String    @map("competition_id") @db.Uuid
+  name             String    @db.VarChar(100)
+  feeSingleBook    Decimal   @map("fee_single_book") @db.Decimal(10, 2)
+  feeMultipleBooks Decimal   @map("fee_multiple_books") @db.Decimal(10, 2)
+  fromDate         DateTime? @map("from_date") @db.Date
+  toDate           DateTime? @map("to_date") @db.Date
   /// Used when the current date matches no dated fee window.
-  isDefault         Boolean   @default(false) @map("is_default")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  isDefault        Boolean   @default(false) @map("is_default")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   competition Competition @relation(fields: [competitionId], references: [id])
 
@@ -277,14 +286,14 @@ model Submission {
 // -------------------------------------
 
 model Book {
-  id            String     @id @default(uuid()) @db.Uuid
-  submissionId  String     @map("submission_id") @db.Uuid
+  id           String     @id @default(uuid()) @db.Uuid
+  submissionId String     @map("submission_id") @db.Uuid
   /// Book number within the submission (1, 2, …).
-  reference     String     @db.VarChar(10)
-  title         String     @db.VarChar(255)
-  status        BookStatus @default(SUBMITTED)
-  createdAt     DateTime   @default(now()) @map("created_at")
-  updatedAt     DateTime   @updatedAt @map("updated_at")
+  reference    String     @db.VarChar(10)
+  title        String     @db.VarChar(255)
+  status       BookStatus @default(SUBMITTED)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
 
   submission Submission  @relation(fields: [submissionId], references: [id])
   judgements Judgement[]
@@ -321,16 +330,16 @@ model Selection {
 // -------------------------------------
 
 model Judgement {
-  id          String    @id @default(uuid()) @db.Uuid
-  bookId      String    @map("book_id") @db.Uuid
-  judgeId     String    @map("judge_id") @db.Uuid
-  prizeId     String?   @map("prize_id") @db.Uuid
-  review      String?   @db.Text
+  id        String    @id @default(uuid()) @db.Uuid
+  bookId    String    @map("book_id") @db.Uuid
+  judgeId   String    @map("judge_id") @db.Uuid
+  prizeId   String?   @map("prize_id") @db.Uuid
+  review    String?   @db.Text
   /// null = undecided, true = shortlisted or awarded, false = rejected.
-  accepted    Boolean?
-  judgedAt    DateTime? @map("judged_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  accepted  Boolean?
+  judgedAt  DateTime? @map("judged_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   book  Book   @relation(fields: [bookId], references: [id])
   judge User   @relation(fields: [judgeId], references: [id])
@@ -347,17 +356,20 @@ model Judgement {
 // -------------------------------------
 
 model Prize {
-  id            String   @id @default(uuid()) @db.Uuid
-  name          String   @unique @db.VarChar(50)
-  quantity      Int      @default(1)
-  displayOrder  Int      @map("display_order")
-  /** When set, awards also consume a slot of each ancestor (e.g. First ⊂ Shortlist ⊂ Longlist). */
-  parentPrizeId String?  @map("parent_prize_id") @db.Uuid
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String    @unique @db.VarChar(50)
+  quantity      Int       @default(1)
+  displayOrder  Int       @map("display_order")
+  prizeType     PrizeType @map("prize_type")
+  /**
+   * When set, awards also consume a slot of each ancestor (e.g. First ⊂ Shortlist ⊂ Longlist).
+   */
+  parentPrizeId String?   @map("parent_prize_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  parentPrize Prize?  @relation("PrizeNest", fields: [parentPrizeId], references: [id], onDelete: Restrict)
-  childPrizes Prize[] @relation("PrizeNest")
+  parentPrize Prize?      @relation("PrizeNest", fields: [parentPrizeId], references: [id], onDelete: Restrict)
+  childPrizes Prize[]     @relation("PrizeNest")
   judgements  Judgement[]
 
   @@index([parentPrizeId])
