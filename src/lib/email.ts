@@ -321,7 +321,7 @@ export async function sendPasswordResetEmail(input: {
 export async function sendEntrantConfirmation(entry: EmailEntry): Promise<void> {
   const fromEmail = process.env.EMAIL_FROM!;
   const bookWord = entry.quantity === 1 ? "book" : "books";
-  const shippingFormatted = formatShipping(entry.shipping);
+  const shippingFormatted = escapeHtml(formatShipping(entry.shipping));
 
   await sendEmail({
     from: fromEmail,
@@ -332,7 +332,7 @@ export async function sendEntrantConfirmation(entry: EmailEntry): Promise<void> 
         <h1 style="font-size: 22px; margin-bottom: 4px;">Entry Confirmed</h1>
         <p style="color: #64748b; margin-top: 0;">Maya Poetry Book Awards</p>
 
-        <p>Dear ${entry.name},</p>
+        <p>Dear ${escapeHtml(entry.name)},</p>
         <p>
           Thank you for entering the Maya Poetry Book Awards. We have received your
           payment of <strong>£${entry.priceGBP}</strong> for
@@ -344,8 +344,8 @@ export async function sendEntrantConfirmation(entry: EmailEntry): Promise<void> 
         <pre style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; font-family: inherit; font-size: 16px; white-space: pre-wrap;">${shippingFormatted}</pre>
 
         <p style="font-size: 13px; color: #64748b;">
-          Reference: <strong>${entry.reference}</strong><br/>
-          Payment ID: ${entry.paymentId}
+          Reference: <strong>${escapeHtml(entry.reference)}</strong><br/>
+          Payment ID: ${escapeHtml(entry.paymentId)}
         </p>
 
         <p style="font-size: 13px; color: #94a3b8;">
@@ -378,12 +378,12 @@ export async function sendAdminNotification(entry: EmailEntry): Promise<void> {
       <div style="font-family: monospace; max-width: 600px; margin: 0 auto; color: #1e293b;">
         <h2 style="font-family: Georgia, serif; font-size: 18px;">New Entry Received</h2>
         <table style="width: 100%; border-collapse: collapse; font-size: 16px;">
-          <tr><td style="padding: 6px 12px 6px 0; color: #64748b; vertical-align: top;">Name</td><td>${entry.name}</td></tr>
-          <tr><td style="padding: 6px 12px 6px 0; color: #64748b; vertical-align: top;">Email</td><td>${entry.email}</td></tr>
+          <tr><td style="padding: 6px 12px 6px 0; color: #64748b; vertical-align: top;">Name</td><td>${escapeHtml(entry.name)}</td></tr>
+          <tr><td style="padding: 6px 12px 6px 0; color: #64748b; vertical-align: top;">Email</td><td>${escapeHtml(entry.email)}</td></tr>
           <tr><td style="padding: 6px 12px 6px 0; color: #64748b; vertical-align: top;">Books</td><td>${booksCell}</td></tr>
           <tr><td style="padding: 6px 12px 6px 0; color: #64748b;">Amount</td><td>£${entry.priceGBP}</td></tr>
-          <tr><td style="padding: 6px 12px 6px 0; color: #64748b;">Reference</td><td>${entry.reference}</td></tr>
-          <tr><td style="padding: 6px 12px 6px 0; color: #64748b;">Payment ID</td><td>${entry.paymentId}</td></tr>
+          <tr><td style="padding: 6px 12px 6px 0; color: #64748b;">Reference</td><td>${escapeHtml(entry.reference)}</td></tr>
+          <tr><td style="padding: 6px 12px 6px 0; color: #64748b;">Payment ID</td><td>${escapeHtml(entry.paymentId)}</td></tr>
           <tr><td style="padding: 6px 12px 6px 0; color: #64748b;">Timestamp</td><td>${timestamp}</td></tr>
         </table>
       </div>
