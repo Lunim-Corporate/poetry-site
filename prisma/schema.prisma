@@ -268,6 +268,8 @@ model Submission {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
   assignedJudgeId String?  @map("assigned_judge_id") @db.Uuid
+  /// When the entrant was emailed that all their books had been received.
+  receivedEmailSentAt DateTime? @map("received_email_sent_at")
 
   competition   Competition   @relation(fields: [competitionId], references: [id])
   entrant       User          @relation(fields: [entrantId], references: [id])
@@ -314,6 +316,8 @@ model Selection {
   competitionId String          @map("competition_id") @db.Uuid
   status        SelectionStatus @default(SELECTED)
   reference     String          @db.VarChar(50)
+  /// Filter judges: when they were emailed that the head judge had received every book.
+  forwardedEmailSentAt DateTime? @map("forwarded_email_sent_at")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { auth } from "@/auth";
@@ -9,6 +10,7 @@ import {
   getBooksPerSelection,
   getCompetitionOrThrow,
 } from "@/lib/judgingCompetition";
+import { notifySubmissionsReceived } from "@/lib/judgingNotifications";
 import { prisma } from "@/lib/prisma";
 
 type SubJudgeActorOptions = {
@@ -187,6 +189,7 @@ export async function setSubJudgeReceived(
       where: { id: bookId },
       data: { status: "SUB_RECEIVED" },
     });
+    after(() => notifySubmissionsReceived([bookId]));
   } else {
     if (
       book.status !== "SUB_RECEIVED" &&
@@ -271,6 +274,7 @@ export async function bulkSubJudgeMarkReceived(
     });
   }
 
+  after(() => notifySubmissionsReceived(uniqueIds));
   revalidatePath("/dashboard");
 }
 
@@ -317,6 +321,7 @@ export async function bulkSubJudgeReject(
     ]);
   }
 
+  after(() => notifySubmissionsReceived(uniqueIds));
   revalidatePath("/dashboard");
 }
 
@@ -373,6 +378,7 @@ export async function bulkSubJudgeSelect(
     ]);
   }
 
+  after(() => notifySubmissionsReceived(uniqueIds));
   revalidatePath("/dashboard");
 }
 

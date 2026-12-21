@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { auth } from "@/auth";
@@ -8,6 +9,10 @@ import {
   buildSelectionReference,
   getCompetitionOrThrow,
 } from "@/lib/judgingCompetition";
+import {
+  notifySelectionsForwarded,
+  notifyStageResults,
+} from "@/lib/judgingNotifications";
 import {
   headJudgeStageFromStatus,
   STAGE_PRIZE_TYPE,
@@ -266,6 +271,7 @@ export async function setMainJudgeReceived(
       where: { id: bookId },
       data: { status: "MAIN_RECEIVED" },
     });
+    after(() => notifySelectionsForwarded([bookId], competitionId));
   } else {
     if (!isMainJudgeReceivedStatus(book.status)) {
       return;
@@ -529,6 +535,7 @@ export async function bulkMainJudgeMarkReceived(
     });
   }
 
+  after(() => notifySelectionsForwarded(uniqueIds, competitionId));
   revalidatePath("/dashboard");
 }
 
@@ -567,6 +574,7 @@ export async function bulkMainJudgeReject(bookIds: string[], competitionId: stri
     ]);
   }
 
+  after(() => notifySelectionsForwarded(uniqueIds, competitionId));
   revalidatePath("/dashboard");
 }
 
@@ -691,6 +699,7 @@ export async function bulkMainJudgePrize(
     }
   }
 
+  after(() => notifySelectionsForwarded(uniqueIds, competitionId));
   revalidatePath("/dashboard");
 }
 
@@ -792,6 +801,7 @@ export async function finaliseMainJudgeStage(competitionId: string) {
     if (updated === 0) {
       throw new Error("The shortlist has already been finalised.");
     }
+    after(() => notifyStageResults(stage, competitionId, mainJudgeUserId));
     revalidatePath("/dashboard");
     return;
   }
@@ -905,5 +915,6 @@ export async function finaliseMainJudgeStage(competitionId: string) {
     throw error;
   }
 
+  after(() => notifyStageResults(stage, competitionId, mainJudgeUserId));
   revalidatePath("/dashboard");
 }

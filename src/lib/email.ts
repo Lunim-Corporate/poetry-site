@@ -135,6 +135,333 @@ async function sendEmail(message: EmailMessage): Promise<void> {
   }
 }
 
+const RESEND_BATCH_LIMIT = 100;
+
+/**
+ * Sends many messages: in production via Resend's batch API (100 per call);
+ * locally one at a time. Failures are logged rather than thrown, so one bad
+ * address doesn't stop the rest.
+ */
+async function sendEmails(messages: EmailMessage[]): Promise<void> {
+  if (messages.length === 0) return;
+
+  const transport = process.env.EMAIL_TRANSPORT?.trim().toLowerCase();
+  if (
+    process.env.NODE_ENV === "production" &&
+    (!transport || transport === "resend")
+  ) {
+    const resend = getResend();
+    for (let i = 0; i < messages.length; i += RESEND_BATCH_LIMIT) {
+      const chunk = messages.slice(i, i + RESEND_BATCH_LIMIT);
+      try {
+        const { error } = await resend.batch.send(chunk);
+        if (error) {
+          console.error(
+            `[email] Resend batch of ${chunk.length} failed: ${error.message}`
+          );
+        }
+      } catch (error) {
+        console.error(`[email] Resend batch of ${chunk.length} failed`, error);
+      }
+    }
+    return;
+  }
+
+  for (const message of messages) {
+    try {
+      await sendEmail(message);
+    } catch (error) {
+      console.error(`[email] Failed to send "${message.subject}"`, error);
+    }
+  }
+}
+
+const BRAND = "Maya Poetry Book Awards";
+
+/** Branded layout shared by the judging notifications (same look as signup confirmation). */
+function renderBrandedEmail(input: {
+  title: string;
+  name: string;
+  /** Trusted HTML blocks; escape any user data before passing it in. */
+  bodyHtml: string[];
+}): string {
+  const year = new Date().getFullYear();
+  const paragraphStyle =
+    "margin: 0 0 20px 0; color: #333333; font-size: 16px; line-height: 1.5;";
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(input.title)}</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Georgia, 'Times New Roman', serif; background-color: #f4f4f4;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <tr>
+            <td style="background-color: #1e3a5f; padding: 24px 40px;">
+              <p style="margin: 0; color: #ffffff; font-size: 20px; font-weight: bold; letter-spacing: 0.02em;">
+                ${escapeHtml(BRAND)}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 40px; font-family: Arial, sans-serif;">
+              <p style="${paragraphStyle}">
+                Hi ${escapeHtml(input.name.trim() || "there")},
+              </p>
+              ${input.bodyHtml.map((html) => `<div style="${paragraphStyle}">${html}</div>`).join("\n              ")}
+              <p style="margin: 30px 0 0 0; color: #333333; font-size: 16px; line-height: 1.5;">
+                Best wishes,
+              </p>
+              <p style="margin: 0; color: #333333; font-size: 16px; line-height: 1.5;">
+                <strong>Team Maya</strong>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color: #f8f8f8; padding: 20px 40px; text-align: center; border-top: 1px solid #e0e0e0;">
+              <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.5; font-family: Arial, sans-serif;">
+                © ${year} ${escapeHtml(BRAND)}. All rights reserved.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `.trim();
+}
+
+function bookList(items: string[]): string {
+  return `<ul style="margin: 0; padding-left: 20px;">${items
+    .map((item) => `<li style="margin: 0 0 6px 0;">${item}</li>`)
+    .join("")}</ul>`;
+}
+
+function titleList(titles: string[]): string {
+  return bookList(titles.map((title) => `<strong>${escapeHtml(title)}</strong>`));
+}
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
+function judgingMessage(input: {
+  to: string;
+  subject: string;
+  title: string;
+  name: string;
+  bodyHtml: string[];
+}): EmailMessage {
+  return {
+    from: process.env.EMAIL_FROM!,
+    to: input.to,
+    subject: `[${BRAND}] ${input.subject}`,
+    html: renderBrandedEmail(input),
+  };
+}
+
+/** 1) A filter judge has marked every book in the entrant's submission as received. */
+export async function sendBooksReceivedEmail(input: {
+  to: string;
+  name: string;
+  competitionName: string;
+  reference: string;
+  bookTitles: string[];
+}): Promise<void> {
+  const count = input.bookTitles.length;
+  await sendEmails([
+    judgingMessage({
+      to: input.to,
+      name: input.name,
+      subject: plural(count, "Your book has arrived", "Your books have arrived"),
+      title: "Books received",
+      bodyHtml: [
+        `Good news — ${plural(count, "your book has", `all ${count} of your books have`)} arrived safely with our judges for <strong>${escapeHtml(input.competitionName)}</strong> (entry reference <strong>${escapeHtml(input.reference)}</strong>):`,
+        titleList(input.bookTitles),
+        `Judging is now under way. We'll be in touch once the longlist has been decided.`,
+      ],
+    }),
+  ]);
+}
+
+/** 2) The head judge has marked every book in a filter judge's selection as received. */
+export async function sendSelectionForwardedEmail(input: {
+  to: string;
+  name: string;
+  competitionName: string;
+  selectionReference: string;
+  bookCount: number;
+}): Promise<void> {
+  await sendEmails([
+    judgingMessage({
+      to: input.to,
+      name: input.name,
+      subject: "Your selection has been received",
+      title: "Selection received",
+      bodyHtml: [
+        `The head judge has received all ${input.bookCount} ${plural(input.bookCount, "book", "books")} from your selection for <strong>${escapeHtml(input.competitionName)}</strong> (reference <strong>${escapeHtml(input.selectionReference)}</strong>), so your selection has been successfully forwarded.`,
+        `Thank you for all your careful reading and judging — it's greatly appreciated.`,
+      ],
+    }),
+  ]);
+}
+
+export type StageResultRecipient = {
+  to: string;
+  name: string;
+  /** Titles of this entrant's books the email is about. */
+  bookTitles: string[];
+};
+
+export type PrizewinnerRecipient = {
+  to: string;
+  name: string;
+  books: { title: string; prizeName: string }[];
+};
+
+/** 3a) Longlisted entrants. */
+export function longlistedMessages(
+  competitionName: string,
+  recipients: StageResultRecipient[]
+): EmailMessage[] {
+  return recipients.map((r) => {
+    const count = r.bookTitles.length;
+    return judgingMessage({
+      to: r.to,
+      name: r.name,
+      subject: "You've been longlisted!",
+      title: "Longlisted",
+      bodyHtml: [
+        `We're delighted to let you know that ${plural(count, "your book has", "your books have")} been longlisted for <strong>${escapeHtml(competitionName)}</strong>:`,
+        titleList(r.bookTitles),
+        `Congratulations! The judges will now choose the shortlist, and we'll let you know the outcome as soon as it's decided.`,
+      ],
+    });
+  });
+}
+
+/** 3b) Entrants with no longlisted books. */
+export function notLonglistedMessages(
+  competitionName: string,
+  recipients: StageResultRecipient[]
+): EmailMessage[] {
+  return recipients.map((r) => {
+    const count = r.bookTitles.length;
+    return judgingMessage({
+      to: r.to,
+      name: r.name,
+      subject: `Thank you for entering ${competitionName}`,
+      title: "Longlist decided",
+      bodyHtml: [
+        `Thank you for entering <strong>${escapeHtml(competitionName)}</strong> with:`,
+        titleList(r.bookTitles),
+        `The judges have now chosen the longlist, and unfortunately ${plural(count, "your book hasn't", "your books haven't")} been longlisted on this occasion. We received many wonderful entries, and the decisions were not easy.`,
+        `We're very grateful that you shared your work with us, and we hope you'll enter again.`,
+      ],
+    });
+  });
+}
+
+/** 4a) Shortlisted entrants. */
+export function shortlistedMessages(
+  competitionName: string,
+  recipients: StageResultRecipient[]
+): EmailMessage[] {
+  return recipients.map((r) => {
+    const count = r.bookTitles.length;
+    return judgingMessage({
+      to: r.to,
+      name: r.name,
+      subject: "You've been shortlisted!",
+      title: "Shortlisted",
+      bodyHtml: [
+        `We're thrilled to let you know that ${plural(count, "your book has", "your books have")} been shortlisted for <strong>${escapeHtml(competitionName)}</strong>:`,
+        titleList(r.bookTitles),
+        `Congratulations! The judges will now decide the prizewinners, and we'll be in touch as soon as they have.`,
+      ],
+    });
+  });
+}
+
+/** 4b) Longlisted entrants with no shortlisted books. */
+export function notShortlistedMessages(
+  competitionName: string,
+  recipients: StageResultRecipient[]
+): EmailMessage[] {
+  return recipients.map((r) => {
+    const count = r.bookTitles.length;
+    return judgingMessage({
+      to: r.to,
+      name: r.name,
+      subject: `${competitionName}: shortlist update`,
+      title: "Shortlist decided",
+      bodyHtml: [
+        `Thank you again for entering <strong>${escapeHtml(competitionName)}</strong>. Being longlisted with`,
+        titleList(r.bookTitles),
+        `is a real achievement. The judges have now chosen the shortlist, and unfortunately ${plural(count, "your book hasn't", "your books haven't")} been shortlisted on this occasion.`,
+        `Congratulations on your longlisting, and we hope you'll enter again.`,
+      ],
+    });
+  });
+}
+
+/** 5a) Prizewinning entrants. */
+export function prizewinnerMessages(
+  competitionName: string,
+  recipients: PrizewinnerRecipient[]
+): EmailMessage[] {
+  return recipients.map((r) => {
+    const count = r.books.length;
+    return judgingMessage({
+      to: r.to,
+      name: r.name,
+      subject: "Congratulations — you've won a prize!",
+      title: "Prizewinner",
+      bodyHtml: [
+        `We're overjoyed to tell you that ${plural(count, "your book has", "your books have")} won in <strong>${escapeHtml(competitionName)}</strong>:`,
+        bookList(
+          r.books.map(
+            (book) =>
+              `<strong>${escapeHtml(book.title)}</strong> — ${escapeHtml(book.prizeName)}`
+          )
+        ),
+        `Huge congratulations! We'll be in touch shortly with more details about what happens next.`,
+      ],
+    });
+  });
+}
+
+/** 5b) Shortlisted entrants with no prizewinning books. */
+export function notPrizewinnerMessages(
+  competitionName: string,
+  recipients: StageResultRecipient[]
+): EmailMessage[] {
+  return recipients.map((r) => {
+    const count = r.bookTitles.length;
+    return judgingMessage({
+      to: r.to,
+      name: r.name,
+      subject: `${competitionName}: prizewinners decided`,
+      title: "Prizewinners decided",
+      bodyHtml: [
+        `Thank you again for entering <strong>${escapeHtml(competitionName)}</strong>. Reaching the shortlist with`,
+        titleList(r.bookTitles),
+        `is a wonderful achievement. The judges have now chosen the prizewinners, and unfortunately ${plural(count, "your book hasn't", "your books haven't")} won a prize on this occasion.`,
+        `Congratulations on being shortlisted, and we hope you'll enter again.`,
+      ],
+    });
+  });
+}
+
+export { sendEmails, type EmailMessage };
+
 function formatShipping(shipping: EmailEntry["shipping"]): string {
   return [
     shipping.name,
