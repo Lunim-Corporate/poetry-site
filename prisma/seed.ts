@@ -271,13 +271,13 @@ async function main() {
     },
     {
       name: "Shortlist",
-      quantity: 10,
+      quantity: 8,
       displayOrder: 5,
       prizeType: "SHORTLIST",
     },
     {
       name: "Longlist",
-      quantity: 25,
+      quantity: 15,
       displayOrder: 6,
       prizeType: "LONGLIST",
     },
