@@ -35,18 +35,40 @@ const desktopLinkPadding = "px-2 min-[786px]:px-3 min-[912px]:px-4 min-[956px]:p
 
 type NavigationMenuProps = SliceComponentProps<NavigationMenuSliceData> & {
   showAccount?: boolean;
-  /** Signed-in users go to the dashboard; others to the account page. */
-  accountHref?: string;
   pastWinnersNavYears?: PastWinnersNavYear[];
 };
+
+/**
+ * Signed-in users' Account link goes to the dashboard. Checked in the browser
+ * so the layout never reads cookies, which keeps public pages cacheable.
+ */
+function useAccountHref(enabled: boolean, pathname: string): string {
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((session: { user?: unknown } | null) => {
+        if (!cancelled) setSignedIn(Boolean(session?.user));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, pathname]);
+
+  return signedIn ? "/dashboard" : "/account";
+}
 
 export default function NavigationMenu({
   slice,
   showAccount = false,
-  accountHref = "/account",
   pastWinnersNavYears,
 }: NavigationMenuProps) {
   const pathname = usePathname();
+  const accountHref = useAccountHref(showAccount, pathname);
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);

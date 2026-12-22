@@ -1,7 +1,12 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getCurrentCompetition } from "@/lib/competition";
+import {
+  COMPETITION_CACHE_SECONDS,
+  COMPETITIONS_CACHE_TAG,
+  getCurrentCompetition,
+} from "@/lib/competition";
 
 function utcToday(now: Date = new Date()): Date {
   return new Date(
@@ -79,7 +84,13 @@ export async function listCompetitionEntryFees(
   }));
 }
 
-/** Entry-fee rows for the current competition (if any). */
+const cachedCompetitionEntryFees = unstable_cache(
+  listCompetitionEntryFees,
+  ["entry-fees:list"],
+  { revalidate: COMPETITION_CACHE_SECONDS, tags: [COMPETITIONS_CACHE_TAG] }
+);
+
+/** Entry-fee rows for the current competition (if any), cached for display. */
 export async function listCurrentCompetitionEntryFees(): Promise<{
   year: number;
   fees: CompetitionEntryFeeRow[];
@@ -87,12 +98,16 @@ export async function listCurrentCompetitionEntryFees(): Promise<{
   const competition = await getCurrentCompetition();
   if (!competition) return null;
 
-  const fees = await listCompetitionEntryFees(competition.id);
+  const fees = await cachedCompetitionEntryFees(competition.id);
   if (fees.length === 0) return null;
 
   return {
     year: competition.startDate.getUTCFullYear(),
-    fees,
+    fees: fees.map((fee) => ({
+      ...fee,
+      fromDate: fee.fromDate ? new Date(fee.fromDate) : null,
+      toDate: fee.toDate ? new Date(fee.toDate) : null,
+    })),
   };
 }
 

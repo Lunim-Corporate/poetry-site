@@ -77,6 +77,78 @@ export async function notifySubmissionsReceived(bookIds: string[]) {
 }
 
 /**
+ * Filter-judge selections (touched by `bookIds`) whose every book has now been
+ * received by the head judge, with the number of books in each.
+ */
+export async function fullyReceivedFilterSelections(
+  bookIds: string[],
+  competitionId: string
+): Promise<{ selectionId: string; judgeId: string; bookCount: number }[]> {
+  const books = await prisma.book.findMany({
+    where: { id: { in: [...new Set(bookIds)] } },
+    select: { submission: { select: { assignedJudgeId: true } } },
+  });
+  const judgeIds = [
+    ...new Set(
+      books
+        .map((book) => book.submission.assignedJudgeId)
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
+
+  const received: { selectionId: string; judgeId: string; bookCount: number }[] =
+    [];
+  for (const judgeId of judgeIds) {
+    const selection = await prisma.selection.findUnique({
+      where: { judgeId_competitionId: { judgeId, competitionId } },
+      select: { id: true },
+    });
+    if (!selection) continue;
+
+    const selectionBooks = await prisma.book.findMany({
+      where: {
+        status: {
+          in: ["SUB_ACCEPTED", "MAIN_RECEIVED", "MAIN_REJECTED", "MAIN_ACCEPTED"],
+        },
+        submission: { assignedJudgeId: judgeId, competitionId },
+      },
+      select: { status: true },
+    });
+    if (
+      selectionBooks.length > 0 &&
+      selectionBooks.every((book) => HEAD_JUDGE_RECEIVED.includes(book.status))
+    ) {
+      received.push({
+        selectionId: selection.id,
+        judgeId,
+        bookCount: selectionBooks.length,
+      });
+    }
+  }
+  return received;
+}
+
+/**
+ * Once the head judge has received every book in a filter judge's selection,
+ * the books must have been posted, so mark the selection POSTED if the filter
+ * judge hadn't already.
+ */
+export async function markReceivedFilterSelectionsPosted(
+  bookIds: string[],
+  competitionId: string
+) {
+  const received = await fullyReceivedFilterSelections(bookIds, competitionId);
+  if (received.length === 0) return;
+  await prisma.selection.updateMany({
+    where: {
+      id: { in: received.map((selection) => selection.selectionId) },
+      status: "SELECTED",
+    },
+    data: { status: "POSTED" },
+  });
+}
+
+/**
  * 2) Emails each filter judge once the head judge has received every book in
  * their selection. Claimed via `Selection.forwardedEmailSentAt`.
  */
@@ -85,59 +157,30 @@ export async function notifySelectionsForwarded(
   competitionId: string
 ) {
   try {
-    const books = await prisma.book.findMany({
-      where: { id: { in: [...new Set(bookIds)] } },
-      select: { submission: { select: { assignedJudgeId: true } } },
-    });
-    const judgeIds = [
-      ...new Set(
-        books
-          .map((book) => book.submission.assignedJudgeId)
-          .filter((id): id is string => Boolean(id))
-      ),
-    ];
+    const received = await fullyReceivedFilterSelections(bookIds, competitionId);
 
-    for (const judgeId of judgeIds) {
-      const selection = await prisma.selection.findUnique({
-        where: { judgeId_competitionId: { judgeId, competitionId } },
+    for (const { selectionId, bookCount } of received) {
+      const { count } = await prisma.selection.updateMany({
+        where: { id: selectionId, forwardedEmailSentAt: null },
+        data: { forwardedEmailSentAt: new Date() },
+      });
+      if (count === 0) continue;
+
+      const selection = await prisma.selection.findUniqueOrThrow({
+        where: { id: selectionId },
         select: {
-          id: true,
           reference: true,
-          forwardedEmailSentAt: true,
           competition: { select: { name: true } },
           judge: { select: { user: { select: { name: true, email: true } } } },
         },
       });
-      if (!selection || selection.forwardedEmailSentAt) continue;
-
-      const selectionBooks = await prisma.book.findMany({
-        where: {
-          status: {
-            in: ["SUB_ACCEPTED", "MAIN_RECEIVED", "MAIN_REJECTED", "MAIN_ACCEPTED"],
-          },
-          submission: { assignedJudgeId: judgeId, competitionId },
-        },
-        select: { status: true },
-      });
-      if (
-        selectionBooks.length === 0 ||
-        selectionBooks.some((book) => !HEAD_JUDGE_RECEIVED.includes(book.status))
-      ) {
-        continue;
-      }
-
-      const { count } = await prisma.selection.updateMany({
-        where: { id: selection.id, forwardedEmailSentAt: null },
-        data: { forwardedEmailSentAt: new Date() },
-      });
-      if (count === 0) continue;
 
       await sendSelectionForwardedEmail({
         to: selection.judge.user.email,
         name: selection.judge.user.name,
         competitionName: selection.competition.name,
         selectionReference: selection.reference,
-        bookCount: selectionBooks.length,
+        bookCount,
       });
     }
   } catch (error) {
