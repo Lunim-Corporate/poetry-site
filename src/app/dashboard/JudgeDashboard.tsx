@@ -784,10 +784,11 @@ export default function JudgeDashboard({
                       </option>
                       {prizes.map((prize) => {
                         const unavailable =
-                          !stagePrizeTypes.includes(prize.prizeType) ||
-                          isPrizeAtCapacity(prize, prizes, awardedByPrizeId, {
-                            ignorePrizeId: book.prizeId,
-                          });
+                          prize.id !== book.prizeId &&
+                          (!stagePrizeTypes.includes(prize.prizeType) ||
+                            isPrizeAtCapacity(prize, prizes, awardedByPrizeId, {
+                              ignorePrizeId: book.prizeId,
+                            }));
                         return (
                           <option
                             key={prize.id}

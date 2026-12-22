@@ -10,6 +10,7 @@ import {
   getCompetitionOrThrow,
 } from "@/lib/judgingCompetition";
 import {
+  markReceivedFilterSelectionsPosted,
   notifySelectionsForwarded,
   notifyStageResults,
 } from "@/lib/judgingNotifications";
@@ -271,6 +272,7 @@ export async function setMainJudgeReceived(
       where: { id: bookId },
       data: { status: "MAIN_RECEIVED" },
     });
+    await markReceivedFilterSelectionsPosted([bookId], competitionId);
     after(() => notifySelectionsForwarded([bookId], competitionId));
   } else {
     if (!isMainJudgeReceivedStatus(book.status)) {
@@ -535,6 +537,7 @@ export async function bulkMainJudgeMarkReceived(
     });
   }
 
+  await markReceivedFilterSelectionsPosted(uniqueIds, competitionId);
   after(() => notifySelectionsForwarded(uniqueIds, competitionId));
   revalidatePath("/dashboard");
 }
@@ -574,6 +577,7 @@ export async function bulkMainJudgeReject(bookIds: string[], competitionId: stri
     ]);
   }
 
+  await markReceivedFilterSelectionsPosted(uniqueIds, competitionId);
   after(() => notifySelectionsForwarded(uniqueIds, competitionId));
   revalidatePath("/dashboard");
 }
@@ -699,6 +703,7 @@ export async function bulkMainJudgePrize(
     }
   }
 
+  await markReceivedFilterSelectionsPosted(uniqueIds, competitionId);
   after(() => notifySelectionsForwarded(uniqueIds, competitionId));
   revalidatePath("/dashboard");
 }
