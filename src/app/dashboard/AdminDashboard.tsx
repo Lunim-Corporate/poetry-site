@@ -243,13 +243,29 @@ export default function AdminDashboard({
   const subJudges = data.subJudges;
   const allBooks = data.books;
   const mainJudge = views?.mainJudge ?? null;
-  const filterJudges = views?.filterJudges ?? [];
+  const filterJudges = views?.filterJudges;
   const selectedFilterJudge =
     selectedView.startsWith("filter:")
-      ? filterJudges.find(
+      ? (filterJudges ?? []).find(
           (judge) => `filter:${judge.userId}` === selectedView
         ) ?? null
       : null;
+  const sortedFilterJudges = useMemo(
+    () =>
+      [...(filterJudges ?? [])].sort((a, b) => {
+        if (a.assignmentOrder === null && b.assignmentOrder === null) {
+          return a.name.localeCompare(b.name);
+        }
+        if (a.assignmentOrder === null) return 1;
+        if (b.assignmentOrder === null) return -1;
+        return a.assignmentOrder - b.assignmentOrder;
+      }),
+    [filterJudges]
+  );
+  const booksSubmittedToMainJudge = useMemo(
+    () => allBooks.filter((book) => book.inSelection).length,
+    [allBooks]
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -492,12 +508,16 @@ export default function AdminDashboard({
           <option value={ADMIN_VIEW_KEY}>My admin view</option>
           {mainJudge ? (
             <option value={MAIN_JUDGE_VIEW_KEY}>
-              Main judge, {mainJudge.name}
+              Main judge, {mainJudge.name} ({booksSubmittedToMainJudge})
             </option>
           ) : null}
-          {filterJudges.map((judge) => (
-            <option key={judge.userId} value={`filter:${judge.userId}`}>
-              Filter judge, {judge.name}
+          {sortedFilterJudges.map((judge) => (
+            <option
+              key={judge.userId}
+              value={`filter:${judge.userId}`}
+              disabled={judge.assignmentOrder === null}
+            >
+              Filter judge, {judge.name} ({judge.data.books.length})
             </option>
           ))}
         </select>

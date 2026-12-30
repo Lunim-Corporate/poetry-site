@@ -120,7 +120,13 @@ export default async function DashboardPage() {
       }),
       prisma.user.findMany({
         where: { role: "SUBJUDGE" },
-        select: { id: true, name: true },
+        select: {
+          id: true,
+          name: true,
+          judgeProfile: {
+            select: { assignmentOrder: true },
+          },
+        },
         orderBy: { name: "asc" },
       }),
     ]);
@@ -136,6 +142,7 @@ export default async function DashboardPage() {
           return {
             userId: filterJudge.id,
             name: filterJudge.name,
+            assignmentOrder: filterJudge.judgeProfile?.assignmentOrder ?? null,
             data,
           };
         })

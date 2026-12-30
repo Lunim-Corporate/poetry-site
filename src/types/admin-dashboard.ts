@@ -8,6 +8,7 @@ export type AdminMainJudgeView = {
 export type AdminFilterJudgeView = {
   userId: string;
   name: string;
+  assignmentOrder: number | null;
   data: SubJudgeDashboardData;
 };
 
