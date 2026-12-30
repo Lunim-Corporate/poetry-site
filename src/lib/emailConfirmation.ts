@@ -1,25 +1,15 @@
 import { createHash, randomBytes } from "crypto";
 
 import { prisma } from "@/lib/prisma";
+import { getAppOrigin } from "@/lib/appOrigin";
 import { sendAccountConfirmationEmail } from "@/lib/email";
+
+export { getAppOrigin };
 
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function hashConfirmationToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
-}
-
-export function getAppOrigin(): string {
-  const fromEnv =
-    process.env.AUTH_URL?.trim() ||
-    process.env.NEXTAUTH_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim();
-
-  if (fromEnv) {
-    return fromEnv.replace(/\/$/, "");
-  }
-
-  return "http://localhost:3000";
 }
 
 export async function createConfirmationToken(input: {

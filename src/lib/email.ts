@@ -1,6 +1,8 @@
 import { Resend } from "resend";
 import nodemailer from "nodemailer";
 
+import { getAppOrigin } from "@/lib/appOrigin";
+
 export interface EmailEntry {
   name: string;
   email: string;
@@ -183,25 +185,8 @@ const EMAIL_HEADER_BG_GRADIENT =
 const EMAIL_HEADER_FONT = "'Work Sans', Arial, Helvetica, sans-serif";
 const EMAIL_HEADER_TEXT = "#FFE169";
 
-/** Public origin used for absolute image and font URLs in emails. */
-function getEmailOrigin(): string {
-  const fromEnv =
-    process.env.AUTH_URL?.trim() ||
-    process.env.NEXTAUTH_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    process.env.URL?.trim();
-
-  if (fromEnv) {
-    return fromEnv.replace(/\/$/, "");
-  }
-
-  return process.env.NODE_ENV === "production"
-    ? "https://poetrybookawards.co.uk"
-    : "http://localhost:3000";
-}
-
 function renderEmailHeader(): string {
-  const origin = getEmailOrigin();
+  const origin = getAppOrigin();
   const logoUrl = escapeHtml(`${origin}/logo.png`);
 
   return `
@@ -226,7 +211,7 @@ function renderEmailHeader(): string {
 /** Shared chrome for every outbound email: site header, white body, footer. */
 function renderEmailLayout(input: { title: string; innerHtml: string }): string {
   const year = new Date().getFullYear();
-  const origin = getEmailOrigin();
+  const origin = getAppOrigin();
   const fontUrl = escapeHtml(`${origin}/fonts/WorkSans-VariableFont_wght.ttf`);
 
   return `
