@@ -341,7 +341,7 @@ export async function sendBooksReceivedEmail(input: {
       subject: plural(count, "Your book has arrived", "Your books have arrived"),
       title: "Books received",
       bodyHtml: [
-        `Good news — ${plural(count, "your book has", `all ${count} of your books have`)} arrived safely with our judges for <strong>${escapeHtml(input.competitionName)}</strong> (entry reference <strong>${escapeHtml(input.reference)}</strong>):`,
+        `Good news - ${plural(count, "your book has", `all ${count} of your books have`)} arrived safely with our judges for <strong>${escapeHtml(input.competitionName)}</strong> (entry reference <strong>${escapeHtml(input.reference)}</strong>):`,
         titleList(input.bookTitles),
         `Judging is now under way. We'll be in touch once the longlist has been decided.`,
       ],
