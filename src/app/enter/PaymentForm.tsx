@@ -52,6 +52,8 @@ function CheckoutForm({
   const [error, setError] = useState<string | null>(null);
   const [awaitingPaymentIntentId, setAwaitingPaymentIntentId] =
     useState<string | null>(null);
+  const [showAwaitingConfirmationMessage, setShowAwaitingConfirmationMessage] =
+    useState(false);
 
   // After payment, stay on this stage and poll until the Stripe webhook
   // has registered the entry, then move to the final stage.
@@ -89,6 +91,23 @@ function CheckoutForm({
       clearInterval(intervalId);
     };
   }, [awaitingPaymentIntentId, router]);
+
+  // Keep the waiting copy hidden unless confirmation is still outstanding
+  // after one minute.
+  useEffect(() => {
+    if (!awaitingPaymentIntentId) {
+      setShowAwaitingConfirmationMessage(false);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setShowAwaitingConfirmationMessage(true);
+    }, 60_000);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [awaitingPaymentIntentId]);
 
   const billingDetailsPayload = {
     name: billingDetails.name || undefined,
@@ -219,7 +238,7 @@ function CheckoutForm({
               : `Pay £${totalGBP.toFixed(2)} securely`}
           </button>
 
-          {awaitingPaymentIntentId && (
+          {showAwaitingConfirmationMessage && (
             <p
               className="text-base text-slate-600 text-center"
               role="status"
