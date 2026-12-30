@@ -136,15 +136,6 @@ export default function CreateAccountForm({
           {submitting ? "Creating account…" : "Create account"}
         </button>
       </form>
-
-      <div className="mt-4 text-center">
-        <Link
-          href="/"
-          className="text-sm text-slate-600 underline hover:text-slate-600"
-        >
-          Skip for now — I&apos;ll set this up later
-        </Link>
-      </div>
     </div>
   );
 }
