@@ -764,7 +764,7 @@ if (!authorised) {
           )}
 
           {/* Entry information */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-left">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-left mt-8">
             <h3 className="text-base font-semibold text-slate-900 mb-4">
               Entry Confirmation
             </h3>
