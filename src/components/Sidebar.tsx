@@ -1,12 +1,19 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useId, useState, FormEvent } from "react";
 
 export default function Sidebar({
   competitionClosed,
 }: {
   competitionClosed: boolean;
 }) {
+  const instanceId = useId();
+  const newsletterEmailId = `${instanceId}-newsletter-email`;
+  const contactNameId = `${instanceId}-contact-name`;
+  const contactEmailId = `${instanceId}-contact-email`;
+  const contactMessageId = `${instanceId}-contact-message`;
+  const contactNewsletterId = `${instanceId}-contact-newsletter`;
+
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterSuccess, setNewsletterSuccess] = useState(false);
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
@@ -122,12 +129,12 @@ export default function Sidebar({
             <div className="mb-8">
               <label
                 className="block text-md font-bold text-[#333333] mb-3"
-                htmlFor="sidebar-newsletter-email"
+                htmlFor={newsletterEmailId}
               >
                 Your Email Address
               </label>
               <input
-                id="sidebar-newsletter-email"
+                id={newsletterEmailId}
                 type="email"
                 name="email"
                 inputMode="email"
@@ -204,12 +211,12 @@ export default function Sidebar({
             <div className="mb-8">
               <label
                 className="block text-md font-bold text-[#333333] mb-3"
-                htmlFor="sidebar-contact-name"
+                htmlFor={contactNameId}
               >
                 Name
               </label>
               <input
-                id="sidebar-contact-name"
+                id={contactNameId}
                 type="text"
                 name="name"
                 autoComplete="name"
@@ -231,12 +238,12 @@ export default function Sidebar({
             <div className="mb-8">
               <label
                 className="block text-md font-bold text-[#333333] mb-3"
-                htmlFor="sidebar-contact-email"
+                htmlFor={contactEmailId}
               >
                 Email
               </label>
               <input
-                id="sidebar-contact-email"
+                id={contactEmailId}
                 type="email"
                 name="email"
                 inputMode="email"
@@ -259,12 +266,12 @@ export default function Sidebar({
             <div className="mb-8">
               <label
                 className="block text-md font-bold text-[#333333] mb-3"
-                htmlFor="sidebar-contact-message"
+                htmlFor={contactMessageId}
               >
                 Message
               </label>
               <textarea
-                id="sidebar-contact-message"
+                id={contactMessageId}
                 name="message"
                 rows={5}
                 required
@@ -284,7 +291,7 @@ export default function Sidebar({
             </div>
             <div className="flex items-center gap-2 mb-6">
               <input
-                id="sidebar-contact-newsletter"
+                id={contactNewsletterId}
                 type="checkbox"
                 name="newsletter"
                 checked={contactData.newsletter}
@@ -297,7 +304,7 @@ export default function Sidebar({
                 className="w-4 h-4 accent-primary rounded"
               />
               <label
-                htmlFor="sidebar-contact-newsletter"
+                htmlFor={contactNewsletterId}
                 className="text-base font-bold text-[#333333]"
               >
                 Sign me up to your newsletter
