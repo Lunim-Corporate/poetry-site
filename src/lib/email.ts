@@ -650,7 +650,7 @@ export async function sendEntrantConfirmation(entry: EmailEntry): Promise<void> 
     `Please post your ${bookWord} to the address below:`,
     shippingBlock(entry.shipping),
     `Reference: <strong>${escapeHtml(entry.reference)}</strong><br/>Payment ID: ${escapeHtml(entry.paymentId)}`,
-    `If you have any questions, please reply to this email or use the contact form on our website.`
+    `If you have any questions, please send them to ${escapeHtml(process.env.ADMIN_EMAIL!)} or use the contact form on our website.`
   );
 
   await sendEmail({
